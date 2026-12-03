@@ -1,0 +1,17 @@
+# Environment secrets
+.env
+*.env.local
+
+# Python & Backend artifacts
+backend/.venv/
+__pycache__/
+*.pyc
+*.db
+*.db-wal
+*.db-shm
+*.pcap
+*.pdf
+
+# Frontend
+frontend/node_modules/
+frontend/dist/

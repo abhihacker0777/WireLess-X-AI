@@ -1,0 +1,15 @@
+[Unit]
+Description=WIRELESS-X AI WSOC Backend
+After=network.target bluetooth.target
+
+[Service]
+Type=simple
+User=root
+WorkingDirectory=/opt/wireless-x-ai/backend
+EnvironmentFile=/opt/wireless-x-ai/backend/.env
+ExecStart=/opt/wireless-x-ai/backend/.venv/bin/python -m uvicorn main:app --host 0.0.0.0 --port 8000
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target
