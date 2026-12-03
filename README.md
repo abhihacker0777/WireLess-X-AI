@@ -106,7 +106,7 @@ cd ../frontend && npm install && cd ..
 ./start.sh
 ```
 
-Open **http://localhost:5173** for the dashboard and **http://localhost:8000/docs** for the FastAPI Swagger UI.
+Open **<http://localhost:5173>** for the dashboard and **<http://localhost:8000/docs>** for the FastAPI Swagger UI.
 
 ---
 
@@ -132,5 +132,5 @@ Open **http://localhost:5173** for the dashboard and **http://localhost:8000/doc
 ## Ethical & Legal Disclaimer
 
 This software is intended strictly for **defensive wireless monitoring, academic research, and authorized security auditing on hardware and networks you own or have explicit permission to test**.
-# WireLess-X-AI
+
 # WireLess-X-AI
