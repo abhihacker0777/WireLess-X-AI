@@ -48,9 +48,7 @@ Wireless-X AI/
 │   ├── ml_engine.py               # PyOD ECOD, DBSCAN, RSSI trend, NetworkX graph
 │   ├── requirements.txt           # Python dependencies
 │   ├── scanners.py                # Dual-radio auto-discovery, iw/btmgmt/tshark scanners
-│   ├── setup_sudoers.sh           # dumpcap capabilities + scoped sudoers setup
-│   └── tests/
-│       └── test_wireless_x.py     # Pytest suite
+│   └── setup_sudoers.sh           # dumpcap capabilities + scoped sudoers setup
 ├── deploy/
 │   ├── docker-compose.yml
 │   └── wireless-x-backend.service
