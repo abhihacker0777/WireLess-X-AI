@@ -152,16 +152,7 @@ PROTO_WIFI_CLIENT = "Wi-Fi Client"
 SRC_TSHARK = "TShark 802.11"
 
 
-async def _build_device_list(
-    bt_raw: list,
-    wifi_raw: list,
-    sniff_res: dict,
-    allowlist: Set[str],
-) -> List[dict]:
-    uncloaked = sniff_res["uncloaked_ssids"]
-    all_devices: List[dict] = []
-    seen_macs: Set[str] = set()
-
+async def _append_bt_devices(bt_raw: list, allowlist: Set[str], seen_macs: Set[str], all_devices: List[dict]) -> None:
     for b in bt_raw:
         bmac = b["mac"]
         if bmac in seen_macs:
@@ -176,6 +167,8 @@ async def _build_device_list(
             "trend": rssi_tracker.update(bmac, b["rssi"]), "trust": status, "security": b["security"],
         })
 
+
+async def _append_wifi_devices(wifi_raw: list, uncloaked: dict, allowlist: Set[str], seen_macs: Set[str], all_devices: List[dict]) -> None:
     for w in wifi_raw:
         bssid = w["bssid"]
         if bssid in seen_macs:
@@ -191,7 +184,9 @@ async def _build_device_list(
             "trend": rssi_tracker.update(bssid, w["signal"]), "trust": status, "security": w["security_info"],
         })
 
-    for c_dev in sniff_res["probe_clients"][:100]:
+
+async def _append_probe_clients(probe_clients: list, allowlist: Set[str], seen_macs: Set[str], all_devices: List[dict]) -> None:
+    for c_dev in probe_clients[:100]:
         cmac = c_dev["mac"]
         if cmac in seen_macs:
             continue
@@ -204,6 +199,19 @@ async def _build_device_list(
             "channel": c_dev["channel"], "rssi": c_dev["rssi"], "distance": estimate_distance(c_dev["rssi"], "Wi-Fi"),
             "trend": rssi_tracker.update(cmac, c_dev["rssi"]), "trust": status, "security": "Client Probe (802.11)",
         })
+
+
+async def _build_device_list(
+    bt_raw: list,
+    wifi_raw: list,
+    sniff_res: dict,
+    allowlist: Set[str],
+) -> List[dict]:
+    all_devices: List[dict] = []
+    seen_macs: Set[str] = set()
+    await _append_bt_devices(bt_raw, allowlist, seen_macs, all_devices)
+    await _append_wifi_devices(wifi_raw, sniff_res["uncloaked_ssids"], allowlist, seen_macs, all_devices)
+    await _append_probe_clients(sniff_res["probe_clients"], allowlist, seen_macs, all_devices)
     return all_devices
 
 

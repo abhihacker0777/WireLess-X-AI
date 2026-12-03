@@ -17,7 +17,9 @@ function authHeaders(extra?: Record<string, string>): Record<string, string> {
 }
 
 function sanitizeLabel(val: unknown, maxLen = 64): string {
-  if (val == null || typeof val === 'object') return '';
+  if (typeof val !== 'string' && typeof val !== 'number' && typeof val !== 'boolean') {
+    return '';
+  }
   return String(val)
     .replace(/[\u0000-\u001F\u007F\u200E\u200F\u202A-\u202E\u2066-\u2069]/g, '')
     .slice(0, maxLen);
@@ -174,6 +176,247 @@ function playSocChime() {
   } catch {
     // Ignore autoplay restrictions before first click
   }
+}
+
+interface CopilotDrawerProps {
+  closeRef: React.RefObject<HTMLButtonElement | null>;
+  loadingAi: boolean;
+  copilotReply: string;
+  copilotPrompt: string;
+  runningCycle: boolean;
+  onClose: () => void;
+  onPromptChange: (val: string) => void;
+  onSubmitQuestion: (q: string) => void;
+  onRunCycle: () => void;
+}
+
+function CopilotDrawer({
+  closeRef, loadingAi, copilotReply, copilotPrompt, runningCycle,
+  onClose, onPromptChange, onSubmitQuestion, onRunCycle,
+}: Readonly<CopilotDrawerProps>) {
+  return (
+    <dialog open id="copilot-drawer" className="copilot-drawer" aria-labelledby="copilot-title">
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '10px' }}>
+        <h2 id="copilot-title" style={{ margin: 0, display: 'flex', alignItems: 'center', gap: '6px', color: '#38bdf8', fontSize: '0.95rem' }}>
+          <Bot size={16} aria-hidden="true" /> Security Assistant
+        </h2>
+        <button
+          ref={closeRef}
+          type="button"
+          aria-label="Close Security Assistant"
+          onClick={onClose}
+          style={{ background: 'none', border: 'none', color: '#94a3b8', cursor: 'pointer', minWidth: 36, minHeight: 36 }}
+        >
+          <span aria-hidden="true">✕</span>
+        </button>
+      </div>
+      <div
+        role="status"
+        aria-live="polite"
+        aria-busy={loadingAi}
+        style={{ background: '#070b14', padding: '10px', borderRadius: '8px', fontSize: '0.82rem', minHeight: '95px', maxHeight: '190px', overflowY: 'auto', marginBottom: '10px', lineHeight: 1.45, whiteSpace: 'pre-line' }}
+      >
+        {loadingAi ? 'Analyzing...' : copilotReply}
+      </div>
+      <form
+        onSubmit={(e) => {
+          e.preventDefault();
+          if (!loadingAi && copilotPrompt.trim()) {
+            onSubmitQuestion(copilotPrompt.trim());
+          }
+        }}
+        style={{ display: 'flex', gap: '6px', marginBottom: '8px' }}
+      >
+        <input
+          type="text"
+          aria-label="Ask a security question"
+          value={copilotPrompt}
+          onChange={(e) => onPromptChange(e.target.value)}
+          placeholder="Ask a security question..."
+          style={{ flex: 1, minWidth: 0, background: '#070b14', border: '1px solid #334155', borderRadius: '6px', padding: '7px', color: '#fff', fontSize: '0.8rem' }}
+        />
+        <button
+          type="submit"
+          disabled={loadingAi || !copilotPrompt.trim()}
+          style={{ background: '#2563eb', color: '#fff', border: 'none', borderRadius: '6px', padding: '7px 12px', cursor: loadingAi || !copilotPrompt.trim() ? 'not-allowed' : 'pointer', fontSize: '0.8rem', opacity: loadingAi || !copilotPrompt.trim() ? 0.6 : 1 }}
+        >
+          Send
+        </button>
+      </form>
+      <button
+        type="button"
+        onClick={onRunCycle}
+        disabled={runningCycle}
+        style={{ width: '100%', background: '#7c3aed', color: '#fff', border: 'none', borderRadius: '6px', padding: '7px 12px', cursor: runningCycle ? 'not-allowed' : 'pointer', fontSize: '0.78rem', fontWeight: 600, opacity: runningCycle ? 0.6 : 1 }}
+      >
+        {runningCycle ? 'Analyzing...' : 'Run Security Analysis'}
+      </button>
+    </dialog>
+  );
+}
+
+interface PurpleTestingDrawerProps {
+  closeRef: React.RefObject<HTMLButtonElement | null>;
+  devices: DeviceItem[];
+  devicePickerOpen: boolean;
+  selectedMac: string;
+  selectedTest: string;
+  authorizedOwner: boolean;
+  runningTest: boolean;
+  drawerTestResult: string;
+  onClose: () => void;
+  onTogglePicker: () => void;
+  onSelectMac: (mac: string) => void;
+  onSelectTest: (testId: string) => void;
+  onToggleAuthorized: (checked: boolean) => void;
+  onExecute: () => void;
+}
+
+const VALIDATION_TESTS = [
+  { id: 'PMF_RESILIENCE', label: 'PMF Resilience', sub: 'Wi-Fi 802.11w' },
+  { id: 'HANDSHAKE_AUDIT', label: 'Handshake Audit', sub: '4s EAPOL Capture' },
+  { id: 'BT_SDP_SURFACE', label: 'BT SDP Surface', sub: 'Bluetooth SDP' },
+  { id: 'BT_L2CAP_AUDIT', label: 'BT L2CAP Audit', sub: 'L2CAP Ping' },
+] as const;
+
+function PurpleTestingDrawer({
+  closeRef, devices, devicePickerOpen, selectedMac, selectedTest, authorizedOwner,
+  runningTest, drawerTestResult, onClose, onTogglePicker, onSelectMac,
+  onSelectTest, onToggleAuthorized, onExecute,
+}: Readonly<PurpleTestingDrawerProps>) {
+  const canExecute = !runningTest && Boolean(selectedMac.trim()) && authorizedOwner;
+  return (
+    <>
+      <div className="purple-backdrop" aria-hidden="true" onClick={onClose} />
+      <dialog open id="purple-drawer" className="purple-drawer" aria-modal="true" aria-labelledby="purple-title">
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', borderBottom: '1px solid #1e293b', paddingBottom: '12px' }}>
+          <h2 id="purple-title" style={{ margin: 0, color: '#c4b5fd', fontSize: '1rem' }}>Authorized Device Testing</h2>
+          <button
+            ref={closeRef}
+            type="button"
+            aria-label="Close Authorized Device Testing"
+            onClick={onClose}
+            style={{ background: 'none', border: 'none', color: '#94a3b8', cursor: 'pointer', fontSize: '1rem', minWidth: 36, minHeight: 36 }}
+          >
+            <span aria-hidden="true">✕</span>
+          </button>
+        </div>
+
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
+          <span style={{ fontSize: '0.78rem', color: '#94a3b8' }}>Target Device (from live scan)</span>
+          <button
+            type="button"
+            aria-expanded={devicePickerOpen}
+            onClick={onTogglePicker}
+            style={{
+              width: '100%', textAlign: 'left', background: '#070b14', color: '#e2e8f0',
+              border: '1px solid #334155', borderRadius: '6px', padding: '8px 10px',
+              fontSize: '0.8rem', cursor: 'pointer', display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px',
+            }}
+          >
+            <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+              {selectedMac ? `Selected: ${selectedMac}` : `-- Select from live scan (${devices.length}) --`}
+            </span>
+            <span aria-hidden="true" style={{ fontSize: '0.7rem', color: '#94a3b8' }}>{devicePickerOpen ? '▲' : '▼'}</span>
+          </button>
+          {devicePickerOpen && (
+            <div
+              role="listbox"
+              aria-label="Live scanned devices"
+              style={{ maxHeight: '140px', overflowY: 'auto', background: '#070b14', border: '1px solid #334155', borderRadius: '6px', display: 'flex', flexDirection: 'column' }}
+            >
+              {devices.length === 0 ? (
+                <div style={{ padding: '8px 10px', fontSize: '0.76rem', color: '#94a3b8' }}>
+                  No live devices scanned yet — enter MAC below.
+                </div>
+              ) : devices.map((d) => (
+                <button
+                  key={`${d.protocol}-${d.mac}`}
+                  type="button"
+                  role="option"
+                  aria-selected={selectedMac.toUpperCase() === d.mac.toUpperCase()}
+                  onClick={() => {
+                    onSelectMac(d.mac);
+                    onTogglePicker();
+                  }}
+                  style={{
+                    background: selectedMac.toUpperCase() === d.mac.toUpperCase() ? '#1e3a8a' : 'transparent',
+                    color: '#e2e8f0', border: 'none', borderBottom: '1px solid #1e293b',
+                    padding: '7px 10px', textAlign: 'left', fontSize: '0.76rem', cursor: 'pointer',
+                    overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap',
+                  }}
+                >
+                  {d.protocol} | {d.mac} ({sanitizeLabel(d.name, 24)})
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
+
+        <label style={{ fontSize: '0.78rem', color: '#94a3b8', display: 'flex', flexDirection: 'column', gap: '4px' }}>
+          <span>Target MAC Address</span>
+          <input
+            value={selectedMac}
+            onChange={(e) => onSelectMac(e.target.value)}
+            placeholder="AA:BB:CC:DD:EE:FF"
+            style={{ width: '100%', background: '#070b14', color: '#e2e8f0', border: '1px solid #334155', borderRadius: '6px', padding: '8px', fontSize: '0.82rem', fontFamily: 'monospace', boxSizing: 'border-box' }}
+          />
+        </label>
+
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
+          <span style={{ fontSize: '0.78rem', color: '#94a3b8' }}>Validation Test</span>
+          <fieldset style={{ border: 'none', padding: 0, margin: 0, display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: '6px' }} aria-label="Validation Test">
+            {VALIDATION_TESTS.map((t) => {
+              const active = selectedTest === t.id;
+              return (
+                <button
+                  key={t.id}
+                  type="button"
+                  aria-pressed={active}
+                  onClick={() => onSelectTest(t.id)}
+                  style={{
+                    background: active ? '#4c1d95' : '#070b14',
+                    color: active ? '#f8fafc' : '#cbd5e1',
+                    border: `1px solid ${active ? '#8b5cf6' : '#334155'}`,
+                    borderRadius: '6px', padding: '7px 8px', textAlign: 'left', cursor: 'pointer',
+                  }}
+                >
+                  <div style={{ fontSize: '0.75rem', fontWeight: 600 }}>{t.label}</div>
+                  <div style={{ fontSize: '0.68rem', color: active ? '#ddd6fe' : '#94a3b8' }}>{t.sub}</div>
+                </button>
+              );
+            })}
+          </fieldset>
+        </div>
+
+        <label style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '0.78rem', color: '#cbd5e1', cursor: 'pointer' }}>
+          <input type="checkbox" checked={authorizedOwner} onChange={(e) => onToggleAuthorized(e.target.checked)} />
+          <span>I confirm this MAC belongs to my own authorized lab device.</span>
+        </label>
+
+        <button
+          type="button"
+          disabled={!canExecute}
+          onClick={onExecute}
+          style={{
+            background: '#7c3aed', color: '#fff', border: 'none', borderRadius: '8px',
+            padding: '10px', cursor: canExecute ? 'pointer' : 'not-allowed',
+            fontWeight: 600, fontSize: '0.84rem', opacity: canExecute ? 1 : 0.5,
+          }}
+        >
+          {runningTest ? 'Executing...' : 'Execute Validation Test'}
+        </button>
+
+        <div
+          role="status"
+          aria-live="polite"
+          style={{ flex: 1, minHeight: '120px', background: '#070b14', border: '1px solid #1e293b', borderRadius: '8px', padding: '10px', overflowY: 'auto', fontFamily: 'monospace', fontSize: '0.76rem', color: '#e9d5ff', whiteSpace: 'pre-wrap' }}
+        >
+          {drawerTestResult || 'Select a device and test above to view the results here.'}
+        </div>
+      </dialog>
+    </>
+  );
 }
 
 export default function App() {
@@ -1047,276 +1290,76 @@ export default function App() {
 
       {/* SECURITY ASSISTANT DRAWER */}
       {copilotOpen && (
-        <dialog open id="copilot-drawer" className="copilot-drawer" aria-labelledby="copilot-title">
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '10px' }}>
-            <h2 id="copilot-title" style={{ margin: 0, display: 'flex', alignItems: 'center', gap: '6px', color: '#38bdf8', fontSize: '0.95rem' }}>
-              <Bot size={16} aria-hidden="true" /> Security Assistant
-            </h2>
-            <button
-              ref={copilotCloseRef}
-              type="button"
-              aria-label="Close Security Assistant"
-              onClick={() => setCopilotOpen(false)}
-              style={{ background: 'none', border: 'none', color: '#94a3b8', cursor: 'pointer', minWidth: 36, minHeight: 36 }}
-            >
-              <span aria-hidden="true">✕</span>
-            </button>
-          </div>
-          <div
-            role="status"
-            aria-live="polite"
-            aria-busy={loadingAi}
-            style={{ background: '#070b14', padding: '10px', borderRadius: '8px', fontSize: '0.82rem', minHeight: '95px', maxHeight: '190px', overflowY: 'auto', marginBottom: '10px', lineHeight: 1.45, whiteSpace: 'pre-line' }}
-          >
-            {loadingAi ? 'Analyzing...' : copilotReply}
-          </div>
-          <form
-            onSubmit={(e) => {
-              e.preventDefault();
-              if (!loadingAi && copilotPrompt.trim()) {
-                const q = copilotPrompt.trim();
-                setCopilotPrompt('');
-                void queryCopilot('Current live Wi-Fi & Bluetooth scan state', q);
-              }
-            }}
-            style={{ display: 'flex', gap: '6px', marginBottom: '8px' }}
-          >
-            <input
-              type="text"
-              aria-label="Ask a security question"
-              value={copilotPrompt}
-              onChange={(e) => setCopilotPrompt(e.target.value)}
-              placeholder="Ask a security question..."
-              style={{ flex: 1, minWidth: 0, background: '#070b14', border: '1px solid #334155', borderRadius: '6px', padding: '7px', color: '#fff', fontSize: '0.8rem' }}
-            />
-            <button
-              type="submit"
-              disabled={loadingAi || !copilotPrompt.trim()}
-              style={{ background: '#2563eb', color: '#fff', border: 'none', borderRadius: '6px', padding: '7px 12px', cursor: loadingAi || !copilotPrompt.trim() ? 'not-allowed' : 'pointer', fontSize: '0.8rem', opacity: loadingAi || !copilotPrompt.trim() ? 0.6 : 1 }}
-            >
-              Send
-            </button>
-          </form>
-          <button
-            type="button"
-            onClick={() => { void runPurpleCycle(); }}
-            disabled={runningCycle}
-            style={{ width: '100%', background: '#7c3aed', color: '#fff', border: 'none', borderRadius: '6px', padding: '7px 12px', cursor: runningCycle ? 'not-allowed' : 'pointer', fontSize: '0.78rem', fontWeight: 600, opacity: runningCycle ? 0.6 : 1 }}
-          >
-            {runningCycle ? 'Analyzing...' : 'Run Security Analysis'}
-          </button>
-        </dialog>
+        <CopilotDrawer
+          closeRef={copilotCloseRef}
+          loadingAi={loadingAi}
+          copilotReply={copilotReply}
+          copilotPrompt={copilotPrompt}
+          runningCycle={runningCycle}
+          onClose={() => setCopilotOpen(false)}
+          onPromptChange={setCopilotPrompt}
+          onSubmitQuestion={(q) => {
+            setCopilotPrompt('');
+            void queryCopilot('Current live Wi-Fi & Bluetooth scan state', q);
+          }}
+          onRunCycle={() => { void runPurpleCycle(); }}
+        />
       )}
 
       {/* AUTHORIZED DEVICE TESTING DRAWER */}
       {purpleDrawerOpen && (
-        <>
-          <div className="purple-backdrop" aria-hidden="true" onClick={() => setPurpleDrawerOpen(false)} />
-          <dialog open id="purple-drawer" className="purple-drawer" aria-modal="true" aria-labelledby="purple-title">
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', borderBottom: '1px solid #1e293b', paddingBottom: '12px' }}>
-              <h2 id="purple-title" style={{ margin: 0, color: '#c4b5fd', fontSize: '1rem' }}>Authorized Device Testing</h2>
-              <button
-                ref={purpleCloseRef}
-                type="button"
-                aria-label="Close Authorized Device Testing"
-                onClick={() => setPurpleDrawerOpen(false)}
-                style={{ background: 'none', border: 'none', color: '#94a3b8', cursor: 'pointer', fontSize: '1rem', minWidth: 36, minHeight: 36 }}
-              >
-                <span aria-hidden="true">✕</span>
-              </button>
-            </div>
-
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
-              <span style={{ fontSize: '0.78rem', color: '#94a3b8' }}>Target Device (from live scan)</span>
-              <button
-                type="button"
-                aria-expanded={devicePickerOpen}
-                onClick={() => setDevicePickerOpen(!devicePickerOpen)}
-                style={{
-                  width: '100%',
-                  textAlign: 'left',
-                  background: '#070b14',
-                  color: '#e2e8f0',
-                  border: '1px solid #334155',
-                  borderRadius: '6px',
-                  padding: '8px 10px',
-                  fontSize: '0.8rem',
-                  cursor: 'pointer',
-                  display: 'flex',
-                  justifyContent: 'space-between',
-                  alignItems: 'center',
-                  gap: '8px',
-                }}
-              >
-                <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                  {selectedMac ? `Selected: ${selectedMac}` : `-- Select from live scan (${data.devices.length}) --`}
-                </span>
-                <span aria-hidden="true" style={{ fontSize: '0.7rem', color: '#94a3b8' }}>{devicePickerOpen ? '▲' : '▼'}</span>
-              </button>
-              {devicePickerOpen && (
-                <div
-                  role="listbox"
-                  aria-label="Live scanned devices"
-                  style={{
-                    maxHeight: '140px',
-                    overflowY: 'auto',
-                    background: '#070b14',
-                    border: '1px solid #334155',
-                    borderRadius: '6px',
-                    display: 'flex',
-                    flexDirection: 'column',
-                  }}
-                >
-                  {data.devices.length === 0 ? (
-                    <div style={{ padding: '8px 10px', fontSize: '0.76rem', color: '#94a3b8' }}>
-                      No live devices scanned yet — enter MAC below.
-                    </div>
-                  ) : data.devices.map((d) => (
-                    <button
-                      key={`${d.protocol}-${d.mac}`}
-                      type="button"
-                      role="option"
-                      aria-selected={selectedMac.toUpperCase() === d.mac.toUpperCase()}
-                      onClick={() => {
-                        setSelectedMac(d.mac);
-                        setDevicePickerOpen(false);
-                      }}
-                      style={{
-                        background: selectedMac.toUpperCase() === d.mac.toUpperCase() ? '#1e3a8a' : 'transparent',
-                        color: '#e2e8f0',
-                        border: 'none',
-                        borderBottom: '1px solid #1e293b',
-                        padding: '7px 10px',
-                        textAlign: 'left',
-                        fontSize: '0.76rem',
-                        cursor: 'pointer',
-                        overflow: 'hidden',
-                        textOverflow: 'ellipsis',
-                        whiteSpace: 'nowrap',
-                      }}
-                    >
-                      {d.protocol} | {d.mac} ({sanitizeLabel(d.name, 24)})
-                    </button>
-                  ))}
-                </div>
-              )}
-            </div>
-
-            <label style={{ fontSize: '0.78rem', color: '#94a3b8', display: 'flex', flexDirection: 'column', gap: '4px' }}>
-              <span>Target MAC Address</span>
-              <input
-                value={selectedMac}
-                onChange={(e) => setSelectedMac(e.target.value)}
-                placeholder="AA:BB:CC:DD:EE:FF"
-                style={{ width: '100%', background: '#070b14', color: '#e2e8f0', border: '1px solid #334155', borderRadius: '6px', padding: '8px', fontSize: '0.82rem', fontFamily: 'monospace', boxSizing: 'border-box' }}
-              />
-            </label>
-
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
-              <span style={{ fontSize: '0.78rem', color: '#94a3b8' }}>Validation Test</span>
-              <fieldset style={{ border: 'none', padding: 0, margin: 0, display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: '6px' }} aria-label="Validation Test">
-                {[
-                  { id: 'PMF_RESILIENCE', label: 'PMF Resilience', sub: 'Wi-Fi 802.11w' },
-                  { id: 'HANDSHAKE_AUDIT', label: 'Handshake Audit', sub: '4s EAPOL Capture' },
-                  { id: 'BT_SDP_SURFACE', label: 'BT SDP Surface', sub: 'Bluetooth SDP' },
-                  { id: 'BT_L2CAP_AUDIT', label: 'BT L2CAP Audit', sub: 'L2CAP Ping' },
-                ].map((t) => {
-                  const active = selectedTest === t.id;
-                  return (
-                    <button
-                      key={t.id}
-                      type="button"
-                      aria-pressed={active}
-                      onClick={() => setSelectedTest(t.id)}
-                      style={{
-                        background: active ? '#4c1d95' : '#070b14',
-                        color: active ? '#f8fafc' : '#cbd5e1',
-                        border: `1px solid ${active ? '#8b5cf6' : '#334155'}`,
-                        borderRadius: '6px',
-                        padding: '7px 8px',
-                        textAlign: 'left',
-                        cursor: 'pointer',
-                      }}
-                    >
-                      <div style={{ fontSize: '0.75rem', fontWeight: 600 }}>{t.label}</div>
-                      <div style={{ fontSize: '0.68rem', color: active ? '#ddd6fe' : '#94a3b8' }}>{t.sub}</div>
-                    </button>
-                  );
-                })}
-              </fieldset>
-            </div>
-
-            <label style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '0.78rem', color: '#cbd5e1', cursor: 'pointer' }}>
-              <input
-                type="checkbox"
-                checked={authorizedOwner}
-                onChange={(e) => setAuthorizedOwner(e.target.checked)}
-              />
-              <span>I confirm this MAC belongs to my own authorized lab device.</span>
-            </label>
-
-            <button
-              type="button"
-              disabled={runningTest || !selectedMac.trim() || !authorizedOwner}
-              onClick={async () => {
-                setRunningTest(true);
-                const normalizedMac = selectedMac.trim().toUpperCase();
-                setDrawerTestResult(`Executing ${selectedTest} on ${normalizedMac}...`);
+        <PurpleTestingDrawer
+          closeRef={purpleCloseRef}
+          devices={data.devices}
+          devicePickerOpen={devicePickerOpen}
+          selectedMac={selectedMac}
+          selectedTest={selectedTest}
+          authorizedOwner={authorizedOwner}
+          runningTest={runningTest}
+          drawerTestResult={drawerTestResult}
+          onClose={() => setPurpleDrawerOpen(false)}
+          onTogglePicker={() => setDevicePickerOpen(!devicePickerOpen)}
+          onSelectMac={setSelectedMac}
+          onSelectTest={setSelectedTest}
+          onToggleAuthorized={setAuthorizedOwner}
+          onExecute={() => {
+            void (async () => {
+              setRunningTest(true);
+              const normalizedMac = selectedMac.trim().toUpperCase();
+              setDrawerTestResult(`Executing ${selectedTest} on ${normalizedMac}...`);
+              try {
+                const matched = data.devices.find((d) => d.mac.toUpperCase() === normalizedMac);
+                const res = await fetch(`${API_BASE_URL}/api/purpleteam/execute`, {
+                  method: 'POST',
+                  headers: authHeaders({ 'Content-Type': 'application/json' }),
+                  body: JSON.stringify({
+                    test_type: selectedTest,
+                    target_mac: normalizedMac,
+                    channel: matched?.channel || 6,
+                    authorized_owner: authorizedOwner,
+                  }),
+                });
+                const text = await res.text();
+                let parsed: unknown = text;
                 try {
-                  const matched = data.devices.find((d) => d.mac.toUpperCase() === normalizedMac);
-                  const res = await fetch(`${API_BASE_URL}/api/purpleteam/execute`, {
-                    method: 'POST',
-                    headers: authHeaders({ 'Content-Type': 'application/json' }),
-                    body: JSON.stringify({
-                      test_type: selectedTest,
-                      target_mac: normalizedMac,
-                      channel: matched?.channel || 6,
-                      authorized_owner: authorizedOwner
-                    })
-                  });
-                  const text = await res.text();
-                  let parsed: unknown = text;
-                  try {
-                    parsed = JSON.parse(text);
-                  } catch {
-                    // Non-JSON response
-                  }
-                  if (!res.ok) {
-                    const detail = typeof parsed === 'object' && parsed && 'detail' in parsed ? String((parsed as { detail: unknown }).detail) : `HTTP ${res.status}`;
-                    setDrawerTestResult(`Execution failed: ${detail}`);
-                  } else {
-                    setDrawerTestResult(typeof parsed === 'string' ? parsed : JSON.stringify(parsed, null, 2));
-                  }
+                  parsed = JSON.parse(text);
                 } catch {
-                  setDrawerTestResult('Backend unreachable. Start FastAPI backend to execute validation tests.');
-                } finally {
-                  setRunningTest(false);
+                  // Non-JSON response
                 }
-              }}
-              style={{
-                background: '#7c3aed',
-                color: '#fff',
-                border: 'none',
-                borderRadius: '8px',
-                padding: '10px',
-                cursor: runningTest || !selectedMac.trim() || !authorizedOwner ? 'not-allowed' : 'pointer',
-                fontWeight: 600,
-                fontSize: '0.84rem',
-                opacity: runningTest || !selectedMac.trim() || !authorizedOwner ? 0.5 : 1
-              }}
-            >
-              {runningTest ? 'Executing...' : 'Execute Validation Test'}
-            </button>
-
-            <div
-              role="status"
-              aria-live="polite"
-              style={{ flex: 1, minHeight: '120px', background: '#070b14', border: '1px solid #1e293b', borderRadius: '8px', padding: '10px', overflowY: 'auto', fontFamily: 'monospace', fontSize: '0.76rem', color: '#e9d5ff', whiteSpace: 'pre-wrap' }}
-            >
-              {drawerTestResult || 'Select a device and test above to view the results here.'}
-            </div>
-          </dialog>
-        </>
+                if (!res.ok) {
+                  const detail = typeof parsed === 'object' && parsed && 'detail' in parsed ? String((parsed as { detail: unknown }).detail) : `HTTP ${res.status}`;
+                  setDrawerTestResult(`Execution failed: ${detail}`);
+                } else {
+                  setDrawerTestResult(typeof parsed === 'string' ? parsed : JSON.stringify(parsed, null, 2));
+                }
+              } catch {
+                setDrawerTestResult('Backend unreachable. Start FastAPI backend to execute validation tests.');
+              } finally {
+                setRunningTest(false);
+              }
+            })();
+          }}
+        />
       )}
     </div>
   );

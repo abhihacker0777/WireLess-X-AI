@@ -273,7 +273,7 @@ def _finalize_wifi_ap(ap: dict) -> dict:
     return ap
 
 
-def _parse_wifi_ap_line(cur: dict, line: str) -> None:
+def _parse_wifi_ap_metadata(cur: dict, line: str) -> None:
     if line.startswith("freq:"):
         m_freq = re.search(r"freq:\s*(\d+(?:\.\d+)?)", line)
         if m_freq:
@@ -288,28 +288,23 @@ def _parse_wifi_ap_line(cur: dict, line: str) -> None:
             cur["channel"] = int(m_ch.group(1))
     elif line.startswith("SSID:"):
         raw_ssid = line.split(":", 1)[1].strip()
-        if not raw_ssid or raw_ssid.replace("\\x00", "") == "":
-            cur["ssid"] = HIDDEN_SSID
-        else:
-            cur["ssid"] = sanitize_label(raw_ssid, 64) or HIDDEN_SSID
-    elif line.startswith("capability:") and "Privacy" in line:
+        cur["ssid"] = HIDDEN_SSID if (not raw_ssid or raw_ssid.replace("\\x00", "") == "") else (sanitize_label(raw_ssid, 64) or HIDDEN_SSID)
+
+
+def _parse_wifi_ap_security(cur: dict, line: str) -> None:
+    if line.startswith("capability:") and "Privacy" in line:
         cur["has_wep"] = True
-    elif line.startswith("RSN:"):
-        cur["has_rsn"] = True
-    elif line.startswith("WPA:"):
-        cur["has_wpa"] = True
-    elif line.startswith("WPS:"):
-        cur["has_wps"] = True
-    if "SAE" in line:
-        cur["has_sae"] = True
-    if "MFP-required" in line:
-        cur["mfp_required"] = True
-    if "MFP-capable" in line:
-        cur["mfp_capable"] = True
-    if "TKIP" in line:
-        cur["has_tkip"] = True
-    if "WEP" in line:
-        cur["has_wep"] = True
+    for prefix, key in (("RSN:", "has_rsn"), ("WPA:", "has_wpa"), ("WPS:", "has_wps")):
+        if line.startswith(prefix):
+            cur[key] = True
+    for token, key in (("SAE", "has_sae"), ("MFP-required", "mfp_required"), ("MFP-capable", "mfp_capable"), ("TKIP", "has_tkip"), ("WEP", "has_wep")):
+        if token in line:
+            cur[key] = True
+
+
+def _parse_wifi_ap_line(cur: dict, line: str) -> None:
+    _parse_wifi_ap_metadata(cur, line)
+    _parse_wifi_ap_security(cur, line)
 
 
 def scan_wifi_raw(interface: str) -> List[dict]:
@@ -348,6 +343,42 @@ def scan_wifi_raw(interface: str) -> List[dict]:
     return aps
 
 
+def _parse_sniff_rssi(sig: str) -> float:
+    if not sig:
+        return -68.0
+    try:
+        return float(sig.split(",")[0])
+    except ValueError:
+        return -68.0
+
+
+def _handle_sniff_mgmt(subtype: str, sa: str, da: str, bssid: str, ssid: str, rssi: float, active_ch: int, cat_code: str, act_code: str, state: dict) -> bool:
+    if subtype in ("0x000c", "0x0c", "0x000a", "0x0a", "12", "10"):
+        state["deauth_count"] += 1
+        key = bssid or sa or "UNKNOWN"
+        state["deauth_targets"][key] = {"bssid": bssid or sa, "target_client": da or "FF:FF:FF:FF:FF:FF", "rssi": rssi}
+        return True
+    if subtype in ("0x000b", "0x0b", "0x0000", "0x00", "0x0002", "0x02", "11", "0", "2"):
+        state["auth_assoc_count"] += 1
+        return True
+    if subtype in ("0x000d", "0x0d", "13") and cat_code == "0" and act_code == "4":
+        state["csa_count"] += 1
+        return True
+    if subtype in ("0x0008", "0x08", "8") and ssid:
+        state["beacon_ssids"].add(ssid)
+        return True
+    if subtype in ("0x0004", "0x04", "4") and _MAC_RE.fullmatch(sa):
+        prev_ssid = state["probe_clients"].get(sa, {}).get("ssid", "")
+        fallback = prev_ssid if prev_ssid and prev_ssid != "<Broadcast Probe>" else "<Broadcast Probe>"
+        state["probe_clients"][sa] = {"mac": sa, "ssid": ssid or fallback, "rssi": rssi, "channel": active_ch}
+        return True
+    if subtype in ("0x0005", "0x05", "5") and ssid and _MAC_RE.fullmatch(bssid):
+        state["uncloaked_ssids"].setdefault(bssid, ssid)
+        state["probe_resp_by_bssid"].setdefault(bssid, set()).add(ssid)
+        return True
+    return False
+
+
 def _process_sniff_line(line: str, active_ch: int, state: dict) -> None:
     parts = line.split("\t")
     if len(parts) < 6:
@@ -360,32 +391,13 @@ def _process_sniff_line(line: str, active_ch: int, state: dict) -> None:
     act_code = parts[10].strip() if len(parts) > 10 else ""
     sa, da, bssid = sa.upper(), da.upper(), bssid.upper()
     ssid = sanitize_label(raw_ssid, 64)
-    try:
-        rssi = float(sig.split(",")[0]) if sig else -68.0
-    except ValueError:
-        rssi = -68.0
+    rssi = _parse_sniff_rssi(sig)
 
     if eapol_type:
         state["eapol_count"] += 1
-
-    if subtype in ("0x000c", "0x0c", "0x000a", "0x0a", "12", "10"):
-        state["deauth_count"] += 1
-        key = bssid or sa or "UNKNOWN"
-        state["deauth_targets"][key] = {"bssid": bssid or sa, "target_client": da or "FF:FF:FF:FF:FF:FF", "rssi": rssi}
-    elif subtype in ("0x000b", "0x0b", "0x0000", "0x00", "0x0002", "0x02", "11", "0", "2"):
-        state["auth_assoc_count"] += 1
-    elif subtype in ("0x000d", "0x0d", "13") and cat_code == "0" and act_code == "4":
-        state["csa_count"] += 1
-    elif subtype in ("0x0008", "0x08", "8") and ssid:
-        state["beacon_ssids"].add(ssid)
-    elif subtype in ("0x0004", "0x04", "4") and _MAC_RE.fullmatch(sa):
-        prev_ssid = state["probe_clients"].get(sa, {}).get("ssid", "")
-        fallback = prev_ssid if prev_ssid and prev_ssid != "<Broadcast Probe>" else "<Broadcast Probe>"
-        state["probe_clients"][sa] = {"mac": sa, "ssid": ssid or fallback, "rssi": rssi, "channel": active_ch}
-    elif subtype in ("0x0005", "0x05", "5") and ssid and _MAC_RE.fullmatch(bssid):
-        state["uncloaked_ssids"].setdefault(bssid, ssid)
-        state["probe_resp_by_bssid"].setdefault(bssid, set()).add(ssid)
-    elif fc_type == "2" and _MAC_RE.fullmatch(bssid):
+    if _handle_sniff_mgmt(subtype, sa, da, bssid, ssid, rssi, active_ch, cat_code, act_code, state):
+        return
+    if fc_type == "2" and _MAC_RE.fullmatch(bssid):
         if fc_ds in ("0x01", "1") and _MAC_RE.fullmatch(sa) and sa != bssid:
             state["associations"][sa] = bssid
         elif fc_ds in ("0x02", "2") and _MAC_RE.fullmatch(da) and da != bssid and da != "FF:FF:FF:FF:FF:FF":
