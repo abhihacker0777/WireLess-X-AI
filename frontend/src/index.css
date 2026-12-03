@@ -5,31 +5,31 @@
 html, body {
   margin: 0;
   padding: 0;
-  background: #070b14;
-  color: #e2e8f0;
+  background: #faf7f2;
+  color: #1e293b;
 }
 
 body {
   overflow-x: clip;
   scrollbar-width: thin;
-  scrollbar-color: #334155 #0f172a;
+  scrollbar-color: #cbd5e1 #f3efe6;
 }
 
 * {
   scrollbar-width: thin;
-  scrollbar-color: #334155 #0f172a;
+  scrollbar-color: #cbd5e1 #f3efe6;
 }
 
 button:focus-visible,
 input:focus-visible,
 select:focus-visible {
-  outline: 2px solid #38bdf8;
+  outline: 2px solid #0284c7;
   outline-offset: 2px;
 }
 
 .wsoc-container {
-  background: #070b14;
-  color: #e2e8f0;
+  background: #faf7f2;
+  color: #1e293b;
   min-height: 100vh;
   min-height: 100dvh;
   padding: clamp(12px, 2.5vw, 20px);
@@ -91,19 +91,19 @@ pre {
   max-height: calc(100vh - 32px);
   max-height: calc(100dvh - 32px);
   overflow-y: auto;
-  background: #111827;
-  color: #e2e8f0;
-  border: 1px solid #38bdf8;
+  background: #fffdf9;
+  color: #1e293b;
+  border: 1px solid #0284c7;
   border-radius: 12px;
   padding: 16px;
-  box-shadow: 0 10px 25px rgba(0, 0, 0, 0.65);
+  box-shadow: 0 12px 32px rgba(15, 23, 42, 0.14);
   z-index: 50;
 }
 
 .purple-backdrop {
   position: fixed;
   inset: 0;
-  background: rgba(2, 6, 23, 0.6);
+  background: rgba(15, 23, 42, 0.35);
   z-index: 55;
 }
 
@@ -116,12 +116,12 @@ pre {
   width: min(400px, 100vw);
   height: 100vh;
   height: 100dvh;
-  background: #0f172a;
-  color: #e2e8f0;
+  background: #fffdf9;
+  color: #1e293b;
   border: none;
   border-left: 1px solid #7c3aed;
   padding: 20px;
-  box-shadow: -8px 0 30px rgba(0, 0, 0, 0.7);
+  box-shadow: -8px 0 30px rgba(15, 23, 42, 0.14);
   z-index: 60;
   display: flex;
   flex-direction: column;
@@ -139,11 +139,11 @@ pre {
 }
 
 .devices-search {
-  background: #070b14;
-  border: 1px solid #334155;
+  background: #fffdf9;
+  border: 1px solid #d6cfc2;
   border-radius: 6px;
   padding: 6px 10px;
-  color: #e2e8f0;
+  color: #1e293b;
   font-size: 0.8rem;
   min-width: 0;
   width: 240px;
