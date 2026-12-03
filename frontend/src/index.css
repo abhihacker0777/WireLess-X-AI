@@ -161,7 +161,48 @@ pre {
   display: none;
 }
 
+.header-status-row,
+.header-actions-grid {
+  display: contents;
+}
+
 @media (max-width: 768px) {
+  .header-controls {
+    width: 100%;
+    flex-direction: column;
+    align-items: stretch !important;
+  }
+
+  .header-status-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    width: 100%;
+  }
+
+  .header-hw-pill {
+    flex: 1 1 auto;
+    justify-content: space-between;
+  }
+
+  .header-actions-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+    width: 100%;
+  }
+
+  .header-actions-grid > button {
+    width: 100%;
+    justify-content: center;
+    min-height: 38px;
+    white-space: nowrap;
+  }
+
+  .header-btn-full-mobile {
+    grid-column: 1 / -1;
+  }
+
   .devices-desktop-table {
     display: none;
   }

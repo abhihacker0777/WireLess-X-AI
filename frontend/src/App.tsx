@@ -445,25 +445,29 @@ function HeaderBar({
         </div>
       </div>
 
-      <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px', alignItems: 'center' }}>
-        <span role="status" aria-live="polite" style={{ background: '#111827', border: '1px solid #1f2937', padding: '7px 10px', borderRadius: '8px', fontSize: '0.78rem', display: 'flex', alignItems: 'center', gap: '6px' }}>
-          <span aria-hidden="true" style={{ width: 8, height: 8, borderRadius: '50%', background: live ? '#22c55e' : '#eab308' }} />
-          {live ? 'Sensor Online' : 'Waiting for Sensor'}
-        </span>
-
-        {live && hardware && (
-          <span style={{ background: '#111827', border: '1px solid #1f2937', padding: '7px 10px', borderRadius: '8px', fontSize: '0.75rem', color: '#94a3b8', display: 'flex', flexWrap: 'wrap', gap: '8px' }}>
-            <span style={{ color: hardware.bt_online ? '#4ade80' : '#f87171' }}>
-              BT:{hardware.bt_iface || 'hci0'} ({hardware.bt_online ? 'up' : 'down'})
-            </span>
-            <span style={{ color: hardware.wifi_online ? '#4ade80' : '#f87171' }}>
-              WiFi:{hardware.wifi_iface || 'wlan1'} ({hardware.wifi_online ? 'up' : 'down'})
-            </span>
-            <span style={{ color: hardware.mon_online ? '#4ade80' : '#eab308' }}>
-              Mon:{hardware.mon_iface || 'wlan1mon'} ({hardware.mon_online ? 'up' : 'off'})
-            </span>
+      <div className="header-controls" style={{ display: 'flex', flexWrap: 'wrap', gap: '8px', alignItems: 'center' }}>
+        <div className="header-status-row">
+          <span role="status" aria-live="polite" style={{ background: '#111827', border: '1px solid #1f2937', padding: '7px 10px', borderRadius: '8px', fontSize: '0.78rem', display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
+            <span aria-hidden="true" style={{ width: 8, height: 8, borderRadius: '50%', background: live ? '#22c55e' : '#eab308' }} />
+            {live ? 'Sensor Online' : 'Waiting for Sensor'}
           </span>
-        )}
+
+          {live && hardware && (
+            <span className="header-hw-pill" style={{ background: '#111827', border: '1px solid #1f2937', padding: '7px 10px', borderRadius: '8px', fontSize: '0.75rem', color: '#94a3b8', display: 'inline-flex', flexWrap: 'wrap', gap: '8px' }}>
+              <span style={{ color: hardware.bt_online ? '#4ade80' : '#f87171' }}>
+                BT:{hardware.bt_iface || 'hci0'} ({hardware.bt_online ? 'up' : 'down'})
+              </span>
+              <span style={{ color: hardware.wifi_online ? '#4ade80' : '#f87171' }}>
+                WiFi:{hardware.wifi_iface || 'wlan1'} ({hardware.wifi_online ? 'up' : 'down'})
+              </span>
+              <span style={{ color: hardware.mon_online ? '#4ade80' : '#eab308' }}>
+                Mon:{hardware.mon_iface || 'wlan1mon'} ({hardware.mon_online ? 'up' : 'off'})
+              </span>
+            </span>
+          )}
+        </div>
+
+        <div className="header-actions-grid">
 
         <button
           type="button"
@@ -522,11 +526,13 @@ function HeaderBar({
 
         <button
           type="button"
+          className="header-btn-full-mobile"
           onClick={() => onDownload('/api/report/pdf', 'WirelessX_Forensic_Report.pdf')}
           style={{ background: '#0f766e', color: '#fff', border: 'none', padding: '8px 12px', borderRadius: '8px', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '5px', fontSize: '0.8rem', fontWeight: 600 }}
         >
           <FileDown size={14} aria-hidden="true" /> Export Report
         </button>
+        </div>
       </div>
     </header>
   );
