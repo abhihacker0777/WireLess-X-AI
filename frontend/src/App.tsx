@@ -11,13 +11,14 @@ const WS_URL = import.meta.env.VITE_WS_URL || 'ws://localhost:8000/ws/telemetry'
 const API_TOKEN = import.meta.env.VITE_API_TOKEN || '';
 
 function authHeaders(extra?: Record<string, string>): Record<string, string> {
-  const headers: Record<string, string> = { ...(extra || {}) };
+  const headers: Record<string, string> = { ...extra };
   if (API_TOKEN) headers.Authorization = `Bearer ${API_TOKEN}`;
   return headers;
 }
 
 function sanitizeLabel(val: unknown, maxLen = 64): string {
-  return String(val ?? '')
+  if (val == null || typeof val === 'object') return '';
+  return String(val)
     .replace(/[\u0000-\u001F\u007F\u200E\u200F\u202A-\u202E\u2066-\u2069]/g, '')
     .slice(0, maxLen);
 }
@@ -25,9 +26,56 @@ function sanitizeLabel(val: unknown, maxLen = 64): string {
 function hashMacAngle(mac: string): number {
   let h = 0;
   for (let i = 0; i < mac.length; i += 1) {
-    h = (h * 31 + mac.charCodeAt(i)) >>> 0;
+    h = (h * 31 + (mac.codePointAt(i) ?? 0)) >>> 0;
   }
   return ((h % 360) * Math.PI) / 180;
+}
+
+const SEVERITY_COLORS: Record<AlertItem['severity'], string> = {
+  CRITICAL: '#ef4444',
+  HIGH: '#f97316',
+  MEDIUM: '#eab308',
+  LOW: '#38bdf8',
+};
+
+const TRUST_COLORS: Record<DeviceItem['trust'], string> = {
+  TRUSTED: '#22c55e',
+  BLOCKED: '#ef4444',
+  UNKNOWN: '#eab308',
+};
+
+const FILTER_LABELS: Record<'ALL' | 'WIFI' | 'BT' | 'UNKNOWN' | 'BLOCKED', string> = {
+  ALL: 'All',
+  WIFI: 'Wi-Fi',
+  BT: 'Bluetooth',
+  UNKNOWN: 'Unknown',
+  BLOCKED: 'Blocked',
+};
+
+function getRadarDotColor(trust: DeviceItem['trust'], dist: number): string {
+  if (trust === 'TRUSTED') return '#22c55e';
+  if (dist < 2.0) return '#ef4444';
+  return '#38bdf8';
+}
+
+function getTrendColor(trend: string): string {
+  if (trend === 'Approaching') return '#f97316';
+  if (trend === 'Moving Away') return '#38bdf8';
+  return '#94a3b8';
+}
+
+function matchesDeviceFilter(d: DeviceItem, deviceFilter: string, searchQuery: string): boolean {
+  if (deviceFilter === 'WIFI' && d.protocol !== 'Wi-Fi' && d.protocol !== 'Wi-Fi Client') return false;
+  if (deviceFilter === 'BT' && d.protocol !== 'Bluetooth') return false;
+  if (deviceFilter === 'UNKNOWN' && d.trust !== 'UNKNOWN') return false;
+  if (deviceFilter === 'BLOCKED' && d.trust !== 'BLOCKED') return false;
+  if (!searchQuery.trim()) return true;
+  const q = searchQuery.toLowerCase();
+  return (
+    d.mac.toLowerCase().includes(q) ||
+    d.name.toLowerCase().includes(q) ||
+    (d.vendor || '').toLowerCase().includes(q)
+  );
 }
 
 interface AlertItem {
@@ -331,7 +379,11 @@ export default function App() {
 
   const runPurpleCycle = async () => {
     setRunningCycle(true);
-    const summary = `Risk ${data.riskScore}/100, ${data.devices.length} devices (${data.devices.slice(0, 20).map((d) => `${d.protocol}:${sanitizeLabel(d.name, 32)}[${d.trust}]`).join(', ')}), ${data.alerts.length} alerts`;
+    const deviceSummary = data.devices
+      .slice(0, 20)
+      .map((d) => `${d.protocol}:${sanitizeLabel(d.name, 32)}[${d.trust}]`)
+      .join(', ');
+    const summary = `Risk ${data.riskScore}/100, ${data.devices.length} devices (${deviceSummary}), ${data.alerts.length} alerts`;
     try {
       const res = await fetch(`${API_BASE_URL}/api/ai/purple-cycle`, {
         method: 'POST',
@@ -425,27 +477,10 @@ export default function App() {
     }
   };
 
-  const sevColor = (s: AlertItem['severity']) =>
-    s === 'CRITICAL' ? '#ef4444' : s === 'HIGH' ? '#f97316' : s === 'MEDIUM' ? '#eab308' : '#38bdf8';
+  const sevColor = (s: AlertItem['severity']) => SEVERITY_COLORS[s];
+  const trustColor = (t: DeviceItem['trust']) => TRUST_COLORS[t];
 
-  const trustColor = (t: DeviceItem['trust']) =>
-    t === 'TRUSTED' ? '#22c55e' : t === 'BLOCKED' ? '#ef4444' : '#eab308';
-
-  const filteredDevices = data.devices.filter((d) => {
-    if (deviceFilter === 'WIFI' && d.protocol !== 'Wi-Fi' && d.protocol !== 'Wi-Fi Client') return false;
-    if (deviceFilter === 'BT' && d.protocol !== 'Bluetooth') return false;
-    if (deviceFilter === 'UNKNOWN' && d.trust !== 'UNKNOWN') return false;
-    if (deviceFilter === 'BLOCKED' && d.trust !== 'BLOCKED') return false;
-    if (searchQuery.trim()) {
-      const q = searchQuery.toLowerCase();
-      return (
-        d.mac.toLowerCase().includes(q) ||
-        d.name.toLowerCase().includes(q) ||
-        (d.vendor || '').toLowerCase().includes(q)
-      );
-    }
-    return true;
-  });
+  const filteredDevices = data.devices.filter((d) => matchesDeviceFilter(d, deviceFilter, searchQuery));
 
   const wifiDeviceCount = data.devices.filter((d) => d.protocol === 'Wi-Fi' || d.protocol === 'Wi-Fi Client').length;
   const closeRadarCount = data.devices.filter((d) => Number.isFinite(d.distance) && d.distance < 2.0).length;
@@ -660,7 +695,7 @@ export default function App() {
                 const radius = Math.min(dist * 18, 98);
                 const x = 120 + radius * Math.cos(angle);
                 const y = 120 + radius * Math.sin(angle);
-                const dotColor = dev.trust === 'TRUSTED' ? '#22c55e' : dist < 2.0 ? '#ef4444' : '#38bdf8';
+                const dotColor = getRadarDotColor(dev.trust, dist);
                 const labelText = `${sanitizeLabel(dev.name)} (${dev.mac}) ~${dist}m`;
                 return (
                   <g key={`${dev.protocol}-${dev.mac}`}>
@@ -820,7 +855,7 @@ export default function App() {
                 placeholder="Search MAC, SSID, or vendor..."
                 className="devices-search"
               />
-              <div className="devices-filters" role="group" aria-label="Filter devices">
+              <fieldset className="devices-filters" aria-label="Filter devices" style={{ border: 'none', padding: 0, margin: 0 }}>
                 {(['ALL', 'WIFI', 'BT', 'UNKNOWN', 'BLOCKED'] as const).map((f) => (
                   <button
                     key={f}
@@ -839,10 +874,10 @@ export default function App() {
                       whiteSpace: 'nowrap',
                     }}
                   >
-                    {f === 'ALL' ? 'All' : f === 'WIFI' ? 'Wi-Fi' : f === 'BT' ? 'Bluetooth' : f === 'UNKNOWN' ? 'Unknown' : 'Blocked'}
+                    {FILTER_LABELS[f]}
                   </button>
                 ))}
-              </div>
+              </fieldset>
             </div>
           </div>
 
@@ -883,7 +918,7 @@ export default function App() {
                       <td style={{ padding: '10px 8px' }}>
                         <div>{dev.rssi} dBm</div>
                         {dev.trend && (
-                          <div style={{ fontSize: '0.7rem', color: dev.trend === 'Approaching' ? '#f97316' : dev.trend === 'Moving Away' ? '#38bdf8' : '#94a3b8' }}>
+                          <div style={{ fontSize: '0.7rem', color: getTrendColor(dev.trend) }}>
                             {dev.trend}
                           </div>
                         )}
@@ -1012,7 +1047,7 @@ export default function App() {
 
       {/* SECURITY ASSISTANT DRAWER */}
       {copilotOpen && (
-        <div id="copilot-drawer" className="copilot-drawer" role="dialog" aria-labelledby="copilot-title">
+        <dialog open id="copilot-drawer" className="copilot-drawer" aria-labelledby="copilot-title">
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '10px' }}>
             <h2 id="copilot-title" style={{ margin: 0, display: 'flex', alignItems: 'center', gap: '6px', color: '#38bdf8', fontSize: '0.95rem' }}>
               <Bot size={16} aria-hidden="true" /> Security Assistant
@@ -1041,7 +1076,7 @@ export default function App() {
               if (!loadingAi && copilotPrompt.trim()) {
                 const q = copilotPrompt.trim();
                 setCopilotPrompt('');
-                queryCopilot('Current live Wi-Fi & Bluetooth scan state', q);
+                void queryCopilot('Current live Wi-Fi & Bluetooth scan state', q);
               }
             }}
             style={{ display: 'flex', gap: '6px', marginBottom: '8px' }}
@@ -1064,20 +1099,20 @@ export default function App() {
           </form>
           <button
             type="button"
-            onClick={runPurpleCycle}
+            onClick={() => { void runPurpleCycle(); }}
             disabled={runningCycle}
             style={{ width: '100%', background: '#7c3aed', color: '#fff', border: 'none', borderRadius: '6px', padding: '7px 12px', cursor: runningCycle ? 'not-allowed' : 'pointer', fontSize: '0.78rem', fontWeight: 600, opacity: runningCycle ? 0.6 : 1 }}
           >
             {runningCycle ? 'Analyzing...' : 'Run Security Analysis'}
           </button>
-        </div>
+        </dialog>
       )}
 
       {/* AUTHORIZED DEVICE TESTING DRAWER */}
       {purpleDrawerOpen && (
         <>
           <div className="purple-backdrop" aria-hidden="true" onClick={() => setPurpleDrawerOpen(false)} />
-          <div id="purple-drawer" className="purple-drawer" role="dialog" aria-modal="true" aria-labelledby="purple-title">
+          <dialog open id="purple-drawer" className="purple-drawer" aria-modal="true" aria-labelledby="purple-title">
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', borderBottom: '1px solid #1e293b', paddingBottom: '12px' }}>
               <h2 id="purple-title" style={{ margin: 0, color: '#c4b5fd', fontSize: '1rem' }}>Authorized Device Testing</h2>
               <button
@@ -1167,19 +1202,19 @@ export default function App() {
               )}
             </div>
 
-            <label style={{ fontSize: '0.78rem', color: '#94a3b8' }}>
-              Target MAC Address
+            <label style={{ fontSize: '0.78rem', color: '#94a3b8', display: 'flex', flexDirection: 'column', gap: '4px' }}>
+              <span>Target MAC Address</span>
               <input
                 value={selectedMac}
                 onChange={(e) => setSelectedMac(e.target.value)}
                 placeholder="AA:BB:CC:DD:EE:FF"
-                style={{ width: '100%', marginTop: '4px', background: '#070b14', color: '#e2e8f0', border: '1px solid #334155', borderRadius: '6px', padding: '8px', fontSize: '0.82rem', fontFamily: 'monospace', boxSizing: 'border-box' }}
+                style={{ width: '100%', background: '#070b14', color: '#e2e8f0', border: '1px solid #334155', borderRadius: '6px', padding: '8px', fontSize: '0.82rem', fontFamily: 'monospace', boxSizing: 'border-box' }}
               />
             </label>
 
             <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
               <span style={{ fontSize: '0.78rem', color: '#94a3b8' }}>Validation Test</span>
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: '6px' }} role="group" aria-label="Validation Test">
+              <fieldset style={{ border: 'none', padding: 0, margin: 0, display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: '6px' }} aria-label="Validation Test">
                 {[
                   { id: 'PMF_RESILIENCE', label: 'PMF Resilience', sub: 'Wi-Fi 802.11w' },
                   { id: 'HANDSHAKE_AUDIT', label: 'Handshake Audit', sub: '4s EAPOL Capture' },
@@ -1208,7 +1243,7 @@ export default function App() {
                     </button>
                   );
                 })}
-              </div>
+              </fieldset>
             </div>
 
             <label style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '0.78rem', color: '#cbd5e1', cursor: 'pointer' }}>
@@ -1217,7 +1252,7 @@ export default function App() {
                 checked={authorizedOwner}
                 onChange={(e) => setAuthorizedOwner(e.target.checked)}
               />
-              I confirm this MAC belongs to my own authorized lab device.
+              <span>I confirm this MAC belongs to my own authorized lab device.</span>
             </label>
 
             <button
@@ -1280,7 +1315,7 @@ export default function App() {
             >
               {drawerTestResult || 'Select a device and test above to view the results here.'}
             </div>
-          </div>
+          </dialog>
         </>
       )}
     </div>

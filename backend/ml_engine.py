@@ -114,6 +114,53 @@ def cluster_randomized_macs(devices: List[dict]) -> Dict[str, int]:
     }
 
 
+def _add_device_to_graph(
+    g: nx.Graph,
+    dev: dict,
+    ssid_groups: Dict[str, List[dict]],
+    assoc: Dict[str, str],
+) -> None:
+    mac = dev.get("mac")
+    if not mac or not isinstance(mac, str):
+        return
+    proto = str(dev.get("protocol") or "Unknown")
+    name = str(dev.get("name") or "")
+    sec = str(dev.get("security") or "Unknown")
+    g.add_node(
+        mac,
+        protocol=proto,
+        trust=str(dev.get("trust") or "UNKNOWN"),
+        distance=dev.get("distance", 0.0),
+    )
+    if proto == "Wi-Fi" and name and name != "<Hidden>" and not sec.startswith("Client Probe"):
+        ssid_node = f"SSID:{name}"
+        g.add_node(ssid_node, kind="ssid")
+        g.add_edge(mac, ssid_node, rssi=dev.get("rssi", -70.0))
+        ssid_groups[name].append(dev)
+    ap_mac = assoc.get(mac)
+    if ap_mac and isinstance(ap_mac, str):
+        g.add_edge(mac, ap_mac, relation="associated")
+
+
+def _detect_evil_twins(ssid_groups: Dict[str, List[dict]], allow: Set[str]) -> List[dict]:
+    evil_twin_ssids: List[dict] = []
+    for ssid, group in ssid_groups.items():
+        if len(group) <= 1:
+            continue
+        if not any(d.get("mac") not in allow and d.get("trust") != "TRUSTED" for d in group):
+            continue
+        securities = {str(d.get("security") or "Unknown") for d in group}
+        vendors = {str(d.get("vendor") or "Unknown") for d in group}
+        if len(securities) > 1 or len(vendors) > 1:
+            evil_twin_ssids.append({
+                "ssid": ssid,
+                "bssid_count": len(group),
+                "securities": sorted(securities),
+                "vendors": sorted(vendors),
+            })
+    return evil_twin_ssids
+
+
 def build_threat_graph(
     devices: List[dict],
     allowlisted_macs: Optional[Set[str]] = None,
@@ -130,45 +177,9 @@ def build_threat_graph(
     ssid_groups: Dict[str, List[dict]] = defaultdict(list)
 
     for dev in devices:
-        mac = dev.get("mac")
-        if not mac or not isinstance(mac, str):
-            continue
-        proto = str(dev.get("protocol") or "Unknown")
-        name = str(dev.get("name") or "")
-        sec = str(dev.get("security") or "Unknown")
-        g.add_node(
-            mac,
-            protocol=proto,
-            trust=str(dev.get("trust") or "UNKNOWN"),
-            distance=dev.get("distance", 0.0),
-        )
-        # Exclude client probe entries so two clients probing the same SSID never trigger Evil Twin alerts
-        if proto == "Wi-Fi" and name and name != "<Hidden>" and not sec.startswith("Client Probe"):
-            ssid_node = f"SSID:{name}"
-            g.add_node(ssid_node, kind="ssid")
-            g.add_edge(mac, ssid_node, rssi=dev.get("rssi", -70.0))
-            ssid_groups[name].append(dev)
-        if mac in assoc:
-            ap_mac = assoc[mac]
-            if ap_mac and isinstance(ap_mac, str):
-                g.add_edge(mac, ap_mac, relation="associated")
+        _add_device_to_graph(g, dev, ssid_groups, assoc)
 
-    evil_twin_ssids: List[dict] = []
-    for ssid, group in ssid_groups.items():
-        if len(group) <= 1:
-            continue
-        non_trusted = [d for d in group if d.get("mac") not in allow and d.get("trust") != "TRUSTED"]
-        if not non_trusted:
-            continue
-        securities = {str(d.get("security") or "Unknown") for d in group}
-        vendors = {str(d.get("vendor") or "Unknown") for d in group}
-        if len(securities) > 1 or len(vendors) > 1:
-            evil_twin_ssids.append({
-                "ssid": ssid,
-                "bssid_count": len(group),
-                "securities": sorted(securities),
-                "vendors": sorted(vendors),
-            })
+    evil_twin_ssids = _detect_evil_twins(ssid_groups, allow)
 
     return {
         "nodes": g.number_of_nodes(),

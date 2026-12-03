@@ -33,6 +33,8 @@ MAX_DEVICE_RETENTION = int(os.getenv("MAX_DEVICE_RETENTION", "5000"))
 RSSI_TX_POWER_WIFI = float(os.getenv("RSSI_TX_POWER_WIFI", "-42.0"))
 RSSI_TX_POWER_BT = float(os.getenv("RSSI_TX_POWER_BT", "-40.0"))
 GENESIS_HASH = "GENESIS_WIRELESS_X_AI"
+PRAGMA_BUSY_TIMEOUT = "PRAGMA busy_timeout=15000;"
+SQL_BEGIN_IMMEDIATE = "BEGIN IMMEDIATE;"
 
 mac_resolver = AsyncMacLookup()
 last_alert_times: OrderedDict[str, float] = OrderedDict()
@@ -106,54 +108,53 @@ def _compute_record_hash(
 
 async def init_db() -> None:
     os.makedirs(os.path.dirname(DB_PATH) or ".", exist_ok=True)
-    async with _get_db_lock():
-        async with aiosqlite.connect(DB_PATH, timeout=15.0) as conn:
-            await conn.execute("PRAGMA journal_mode=WAL;")
-            await conn.execute("PRAGMA busy_timeout=15000;")
-            await conn.execute(
-                """
-                CREATE TABLE IF NOT EXISTS devices (
-                    mac TEXT PRIMARY KEY,
-                    protocol TEXT,
-                    name TEXT,
-                    vendor TEXT,
-                    trust_status TEXT DEFAULT 'UNKNOWN',
-                    first_seen TEXT,
-                    last_seen TEXT,
-                    seen_count INTEGER DEFAULT 1,
-                    avg_rssi REAL,
-                    distance_m REAL,
-                    security_info TEXT DEFAULT 'Unknown'
-                )
-                """
+    async with _get_db_lock(), aiosqlite.connect(DB_PATH, timeout=15.0) as conn:
+        await conn.execute("PRAGMA journal_mode=WAL;")
+        await conn.execute(PRAGMA_BUSY_TIMEOUT)
+        await conn.execute(
+            """
+            CREATE TABLE IF NOT EXISTS devices (
+                mac TEXT PRIMARY KEY,
+                protocol TEXT,
+                name TEXT,
+                vendor TEXT,
+                trust_status TEXT DEFAULT 'UNKNOWN',
+                first_seen TEXT,
+                last_seen TEXT,
+                seen_count INTEGER DEFAULT 1,
+                avg_rssi REAL,
+                distance_m REAL,
+                security_info TEXT DEFAULT 'Unknown'
             )
-            async with conn.execute("PRAGMA table_info(devices)") as cur:
-                cols = {r[1] for r in await cur.fetchall()}
-            if "security_info" not in cols:
-                await conn.execute("ALTER TABLE devices ADD COLUMN security_info TEXT DEFAULT 'Unknown'")
+            """
+        )
+        async with conn.execute("PRAGMA table_info(devices)") as cur:
+            cols = {r[1] for r in await cur.fetchall()}
+        if "security_info" not in cols:
+            await conn.execute("ALTER TABLE devices ADD COLUMN security_info TEXT DEFAULT 'Unknown'")
 
-            await conn.execute(
-                """
-                CREATE TABLE IF NOT EXISTS alerts (
-                    id INTEGER PRIMARY KEY AUTOINCREMENT,
-                    timestamp TEXT,
-                    priority_score INTEGER,
-                    severity TEXT,
-                    mitre_id TEXT,
-                    source TEXT,
-                    title TEXT,
-                    detail TEXT,
-                    prev_hash TEXT,
-                    record_hash TEXT,
-                    acknowledged INTEGER DEFAULT 0
-                )
-                """
+        await conn.execute(
+            """
+            CREATE TABLE IF NOT EXISTS alerts (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                timestamp TEXT,
+                priority_score INTEGER,
+                severity TEXT,
+                mitre_id TEXT,
+                source TEXT,
+                title TEXT,
+                detail TEXT,
+                prev_hash TEXT,
+                record_hash TEXT,
+                acknowledged INTEGER DEFAULT 0
             )
-            async with conn.execute("PRAGMA table_info(alerts)") as cur:
-                acols = {r[1] for r in await cur.fetchall()}
-            if "acknowledged" not in acols:
-                await conn.execute("ALTER TABLE alerts ADD COLUMN acknowledged INTEGER DEFAULT 0")
-            await conn.commit()
+            """
+        )
+        async with conn.execute("PRAGMA table_info(alerts)") as cur:
+            acols = {r[1] for r in await cur.fetchall()}
+        if "acknowledged" not in acols:
+            await conn.execute("ALTER TABLE alerts ADD COLUMN acknowledged INTEGER DEFAULT 0")
+        await conn.commit()
 
 
 async def upsert_device(
@@ -169,102 +170,99 @@ async def upsert_device(
     dist = estimate_distance(safe_rssi, protocol)
     vendor = await resolve_vendor(mac)
 
-    async with _get_db_lock():
-        async with aiosqlite.connect(DB_PATH, timeout=15.0) as conn:
-            await conn.execute("PRAGMA busy_timeout=15000;")
-            await conn.execute("BEGIN IMMEDIATE;")
-            try:
-                async with conn.execute(
-                    "SELECT seen_count, avg_rssi, trust_status, name, security_info FROM devices WHERE mac = ?",
-                    (mac,),
-                ) as cur:
-                    row = await cur.fetchone()
+    async with _get_db_lock(), aiosqlite.connect(DB_PATH, timeout=15.0) as conn:
+        await conn.execute(PRAGMA_BUSY_TIMEOUT)
+        await conn.execute(SQL_BEGIN_IMMEDIATE)
+        try:
+            async with conn.execute(
+                "SELECT seen_count, avg_rssi, trust_status, name, security_info FROM devices WHERE mac = ?",
+                (mac,),
+            ) as cur:
+                row = await cur.fetchone()
 
-                if row:
-                    count, old_rssi, status, old_name, old_sec = row
-                    safe_count = max(0, int(count or 0))
-                    base_rssi = float(old_rssi) if (old_rssi is not None and math.isfinite(old_rssi)) else safe_rssi
-                    new_count = safe_count + 1
-                    new_rssi = round(((base_rssi * safe_count) + safe_rssi) / new_count, 2)
-                    final_name = old_name if (name in ("<Hidden>", "Unknown", "") and old_name) else name
-                    final_sec = old_sec if (security_info == "Unknown" and old_sec) else security_info
-                    await conn.execute(
-                        """
-                        UPDATE devices
-                        SET name=?, vendor=?, last_seen=?, seen_count=?, avg_rssi=?, distance_m=?, security_info=?
-                        WHERE mac=?
-                        """,
-                        (final_name, vendor, now, new_count, new_rssi, dist, final_sec, mac),
+            if row:
+                count, old_rssi, status, old_name, old_sec = row
+                safe_count = max(0, int(count or 0))
+                base_rssi = float(old_rssi) if (old_rssi is not None and math.isfinite(old_rssi)) else safe_rssi
+                new_count = safe_count + 1
+                new_rssi = round(((base_rssi * safe_count) + safe_rssi) / new_count, 2)
+                final_name = old_name if (name in ("<Hidden>", "Unknown", "") and old_name) else name
+                final_sec = old_sec if (security_info == "Unknown" and old_sec) else security_info
+                await conn.execute(
+                    """
+                    UPDATE devices
+                    SET name=?, vendor=?, last_seen=?, seen_count=?, avg_rssi=?, distance_m=?, security_info=?
+                    WHERE mac=?
+                    """,
+                    (final_name, vendor, now, new_count, new_rssi, dist, final_sec, mac),
+                )
+            else:
+                status = default_trust
+                await conn.execute(
+                    """
+                    INSERT INTO devices (mac, protocol, name, vendor, trust_status, first_seen, last_seen, seen_count, avg_rssi, distance_m, security_info)
+                    VALUES (?, ?, ?, ?, ?, ?, ?, 1, ?, ?, ?)
+                    """,
+                    (mac, protocol, name, vendor, status, now, now, safe_rssi, dist, security_info),
+                )
+            if MAX_DEVICE_RETENTION > 0:
+                await conn.execute(
+                    """
+                    DELETE FROM devices WHERE trust_status = 'UNKNOWN' AND mac NOT IN (
+                        SELECT mac FROM devices ORDER BY last_seen DESC LIMIT ?
                     )
-                else:
-                    status = default_trust
-                    await conn.execute(
-                        """
-                        INSERT INTO devices (mac, protocol, name, vendor, trust_status, first_seen, last_seen, seen_count, avg_rssi, distance_m, security_info)
-                        VALUES (?, ?, ?, ?, ?, ?, ?, 1, ?, ?, ?)
-                        """,
-                        (mac, protocol, name, vendor, status, now, now, safe_rssi, dist, security_info),
-                    )
-                if MAX_DEVICE_RETENTION > 0:
-                    await conn.execute(
-                        """
-                        DELETE FROM devices WHERE trust_status = 'UNKNOWN' AND mac NOT IN (
-                            SELECT mac FROM devices ORDER BY last_seen DESC LIMIT ?
-                        )
-                        """,
-                        (MAX_DEVICE_RETENTION,),
-                    )
-                await conn.commit()
-            except Exception:
-                await conn.rollback()
-                raise
+                    """,
+                    (MAX_DEVICE_RETENTION,),
+                )
+            await conn.commit()
+        except Exception:
+            await conn.rollback()
+            raise
     return status, vendor
 
 
 async def set_device_trust_db(target_mac: str, status: str) -> Optional[str]:
     """Update device trust status atomically; returns protocol or None if device does not exist."""
-    async with _get_db_lock():
-        async with aiosqlite.connect(DB_PATH, timeout=15.0) as conn:
-            await conn.execute("PRAGMA busy_timeout=15000;")
-            await conn.execute("BEGIN IMMEDIATE;")
-            try:
-                async with conn.execute("SELECT protocol FROM devices WHERE mac = ?", (target_mac,)) as cur:
-                    row = await cur.fetchone()
-                if row is None:
-                    await conn.rollback()
-                    return None
-                await conn.execute("UPDATE devices SET trust_status = ? WHERE mac = ?", (status, target_mac))
-                await conn.commit()
-                return str(row[0] or "")
-            except Exception:
+    async with _get_db_lock(), aiosqlite.connect(DB_PATH, timeout=15.0) as conn:
+        await conn.execute(PRAGMA_BUSY_TIMEOUT)
+        await conn.execute(SQL_BEGIN_IMMEDIATE)
+        try:
+            async with conn.execute("SELECT protocol FROM devices WHERE mac = ?", (target_mac,)) as cur:
+                row = await cur.fetchone()
+            if row is None:
                 await conn.rollback()
-                raise
+                return None
+            await conn.execute("UPDATE devices SET trust_status = ? WHERE mac = ?", (status, target_mac))
+            await conn.commit()
+            return str(row[0] or "")
+        except Exception:
+            await conn.rollback()
+            raise
 
 
 async def sync_allowlist_trust_db(allowlisted_macs: Set[str]) -> None:
     """Ensure allowlisted MACs in devices table reflect TRUSTED status."""
     if not allowlisted_macs:
         return
-    async with _get_db_lock():
-        async with aiosqlite.connect(DB_PATH, timeout=15.0) as conn:
-            await conn.execute("PRAGMA busy_timeout=15000;")
-            await conn.execute("BEGIN IMMEDIATE;")
-            try:
-                placeholders = ",".join("?" for _ in allowlisted_macs)
-                await conn.execute(
-                    f"UPDATE devices SET trust_status = 'TRUSTED' WHERE mac IN ({placeholders}) AND trust_status != 'BLOCKED'",
-                    tuple(allowlisted_macs),
-                )
-                await conn.commit()
-            except Exception:
-                await conn.rollback()
-                raise
+    async with _get_db_lock(), aiosqlite.connect(DB_PATH, timeout=15.0) as conn:
+        await conn.execute(PRAGMA_BUSY_TIMEOUT)
+        await conn.execute(SQL_BEGIN_IMMEDIATE)
+        try:
+            placeholders = ",".join("?" for _ in allowlisted_macs)
+            await conn.execute(
+                f"UPDATE devices SET trust_status = 'TRUSTED' WHERE mac IN ({placeholders}) AND trust_status != 'BLOCKED'",
+                tuple(allowlisted_macs),
+            )
+            await conn.commit()
+        except Exception:
+            await conn.rollback()
+            raise
 
 
 async def get_wifi_device_security_db(target_mac: str) -> Optional[tuple[str, str]]:
     """Fetch (name, security_info) for a Wi-Fi device from SQLite."""
     async with aiosqlite.connect(DB_PATH, timeout=15.0) as conn:
-        await conn.execute("PRAGMA busy_timeout=15000;")
+        await conn.execute(PRAGMA_BUSY_TIMEOUT)
         async with conn.execute(
             "SELECT name, security_info FROM devices WHERE mac = ? AND protocol = 'Wi-Fi'",
             (target_mac,),
@@ -278,7 +276,7 @@ async def get_wifi_device_security_db(target_mac: str) -> Optional[tuple[str, st
 async def get_recent_devices_for_ai(limit: int = 15) -> tuple[int, list[tuple]]:
     safe_limit = max(1, min(int(limit), 100))
     async with aiosqlite.connect(DB_PATH, timeout=15.0) as conn:
-        await conn.execute("PRAGMA busy_timeout=15000;")
+        await conn.execute(PRAGMA_BUSY_TIMEOUT)
         async with conn.execute("SELECT COUNT(*) FROM devices") as cur:
             total_row = await cur.fetchone()
         async with conn.execute(
@@ -292,7 +290,7 @@ async def get_recent_devices_for_ai(limit: int = 15) -> tuple[int, list[tuple]]:
 async def get_export_snapshot() -> tuple[list[tuple], list[tuple], dict]:
     """Fetch alerts, devices, and ledger verification atomically from one connection."""
     async with aiosqlite.connect(DB_PATH, timeout=15.0) as conn:
-        await conn.execute("PRAGMA busy_timeout=15000;")
+        await conn.execute(PRAGMA_BUSY_TIMEOUT)
         async with conn.execute(
             "SELECT timestamp, severity, mitre_id, title, detail FROM alerts ORDER BY priority_score DESC, id DESC LIMIT 30"
         ) as cur:
@@ -368,36 +366,35 @@ async def log_forensic_alert(
             last_alert_times.popitem(last=False)
 
     ts = datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M:%S UTC")
-    async with _get_db_lock():
-        async with aiosqlite.connect(DB_PATH, timeout=15.0) as conn:
-            await conn.execute("PRAGMA busy_timeout=15000;")
-            await conn.execute("BEGIN IMMEDIATE;")
-            try:
-                async with conn.execute("SELECT record_hash FROM alerts ORDER BY id DESC LIMIT 1") as cur:
-                    last = await cur.fetchone()
-                prev_hash = last[0] if last else GENESIS_HASH
-                rec_hash = _compute_record_hash(prev_hash, ts, priority, severity, mitre_id, source, title, detail)
+    async with _get_db_lock(), aiosqlite.connect(DB_PATH, timeout=15.0) as conn:
+        await conn.execute(PRAGMA_BUSY_TIMEOUT)
+        await conn.execute(SQL_BEGIN_IMMEDIATE)
+        try:
+            async with conn.execute("SELECT record_hash FROM alerts ORDER BY id DESC LIMIT 1") as cur:
+                last = await cur.fetchone()
+            prev_hash = last[0] if last else GENESIS_HASH
+            rec_hash = _compute_record_hash(prev_hash, ts, priority, severity, mitre_id, source, title, detail)
 
+            await conn.execute(
+                """
+                INSERT INTO alerts (timestamp, priority_score, severity, mitre_id, source, title, detail, prev_hash, record_hash, acknowledged)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 0)
+                """,
+                (ts, priority, severity, mitre_id, source, title, detail, prev_hash, rec_hash),
+            )
+            if MAX_LOG_RETENTION > 0:
                 await conn.execute(
                     """
-                    INSERT INTO alerts (timestamp, priority_score, severity, mitre_id, source, title, detail, prev_hash, record_hash, acknowledged)
-                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 0)
-                    """,
-                    (ts, priority, severity, mitre_id, source, title, detail, prev_hash, rec_hash),
-                )
-                if MAX_LOG_RETENTION > 0:
-                    await conn.execute(
-                        """
-                        DELETE FROM alerts WHERE id NOT IN (
-                            SELECT id FROM alerts ORDER BY id DESC LIMIT ?
-                        )
-                        """,
-                        (MAX_LOG_RETENTION,),
+                    DELETE FROM alerts WHERE id NOT IN (
+                        SELECT id FROM alerts ORDER BY id DESC LIMIT ?
                     )
-                await conn.commit()
-            except Exception:
-                await conn.rollback()
-                raise
+                    """,
+                    (MAX_LOG_RETENTION,),
+                )
+            await conn.commit()
+        except Exception:
+            await conn.rollback()
+            raise
 
     if WEBHOOK_URL and severity == "CRITICAL":
         task = asyncio.create_task(_dispatch_webhook(severity, mitre_id, title, detail))
@@ -408,7 +405,7 @@ async def log_forensic_alert(
 async def get_recent_alerts(limit: int = 12) -> list[dict]:
     safe_limit = max(1, min(int(limit), 1000))
     async with aiosqlite.connect(DB_PATH, timeout=15.0) as conn:
-        await conn.execute("PRAGMA busy_timeout=15000;")
+        await conn.execute(PRAGMA_BUSY_TIMEOUT)
         async with conn.execute(
             "SELECT id, timestamp, severity, mitre_id, source, title, detail, record_hash, acknowledged FROM alerts ORDER BY id DESC LIMIT ?",
             (safe_limit,),
@@ -435,12 +432,11 @@ async def get_recent_alerts(limit: int = 12) -> list[dict]:
 
 
 async def acknowledge_alert(alert_id: int) -> bool:
-    async with _get_db_lock():
-        async with aiosqlite.connect(DB_PATH, timeout=15.0) as conn:
-            await conn.execute("PRAGMA busy_timeout=15000;")
-            async with conn.execute("UPDATE alerts SET acknowledged=1 WHERE id=?", (alert_id,)) as cur:
-                await conn.commit()
-                return cur.rowcount > 0
+    async with _get_db_lock(), aiosqlite.connect(DB_PATH, timeout=15.0) as conn:
+        await conn.execute(PRAGMA_BUSY_TIMEOUT)
+        async with conn.execute("UPDATE alerts SET acknowledged=1 WHERE id=?", (alert_id,)) as cur:
+            await conn.commit()
+            return cur.rowcount > 0
 
 
 async def verify_ledger_chain() -> dict:
@@ -448,7 +444,7 @@ async def verify_ledger_chain() -> dict:
     checked = 0
     expected_prev: Optional[str] = None
     async with aiosqlite.connect(DB_PATH, timeout=15.0) as conn:
-        await conn.execute("PRAGMA busy_timeout=15000;")
+        await conn.execute(PRAGMA_BUSY_TIMEOUT)
         async with conn.execute(
             "SELECT id, timestamp, priority_score, severity, mitre_id, source, title, detail, prev_hash, record_hash FROM alerts ORDER BY id ASC"
         ) as cur:
@@ -481,7 +477,7 @@ def _csv_safe(val: object) -> object:
 
 async def export_devices_csv() -> str:
     async with aiosqlite.connect(DB_PATH, timeout=15.0) as conn:
-        await conn.execute("PRAGMA busy_timeout=15000;")
+        await conn.execute(PRAGMA_BUSY_TIMEOUT)
         async with conn.execute(
             "SELECT mac, protocol, name, vendor, security_info, trust_status, avg_rssi, distance_m, seen_count, first_seen, last_seen FROM devices ORDER BY last_seen DESC"
         ) as cur:

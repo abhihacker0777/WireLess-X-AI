@@ -12,6 +12,8 @@ _IFACE_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_.-]{0,14}$")
 _BT_IFACE_RE = re.compile(r"^hci\d+$")
 _MAC_RE = re.compile(r"^[0-9A-Fa-f]{2}(?::[0-9A-Fa-f]{2}){5}$")
 _CTRL_BIDI_RE = re.compile(r"[\x00-\x1f\x7f\u200e\u200f\u202a-\u202e\u2066-\u2069]")
+_BTMGMT_FOUND_RE = re.compile(r"dev_found:\s+([0-9A-Fa-f:]{17})\s+type\s+([A-Za-z0-9 _-]{1,32})\s+rssi\s+(-?\d+)")
+HIDDEN_SSID = "<Hidden>"
 
 
 def sanitize_label(value: str, max_len: int = 64) -> str:
@@ -25,7 +27,7 @@ def _valid_iface(iface: str) -> str:
 def _run_cmd(args: List[str], timeout: int = 5) -> subprocess.CompletedProcess[str]:
     try:
         return subprocess.run(args, capture_output=True, text=True, timeout=timeout)
-    except (FileNotFoundError, subprocess.TimeoutExpired, OSError):
+    except (OSError, subprocess.TimeoutExpired):
         return subprocess.CompletedProcess(args=args, returncode=1, stdout="", stderr="")
 
 
@@ -91,7 +93,12 @@ def detect_wifi_interfaces() -> tuple[str, str]:
             if not m.endswith("mon") and _valid_iface(m)
         ]
         external = [i for i in ifaces if i != "wlan0"]
-        wifi_iface = external[0] if external else (ifaces[0] if ifaces else "wlan1")
+        if external:
+            wifi_iface = external[0]
+        elif ifaces:
+            wifi_iface = ifaces[0]
+        else:
+            wifi_iface = "wlan1"
 
     if WIFI_MON_INTERFACE and WIFI_MON_INTERFACE != "auto" and _valid_iface(WIFI_MON_INTERFACE):
         mon_iface = WIFI_MON_INTERFACE
@@ -100,29 +107,26 @@ def detect_wifi_interfaces() -> tuple[str, str]:
     return wifi_iface, mon_iface
 
 
-def ensure_hardware_alive() -> dict:
-    bt_iface = detect_bt_interface()
-    wifi_iface, mon_iface = detect_wifi_interfaces()
+def _ensure_bt_alive(bt_iface: str) -> bool:
+    if not _BT_IFACE_RE.fullmatch(bt_iface):
+        return False
+    bt_out = _run_cmd(["hciconfig", bt_iface], timeout=5).stdout
+    if "UP RUNNING" in bt_out:
+        return True
+    _run_cmd(["sudo", "-n", "hciconfig", bt_iface, "up"], timeout=5)
+    return "UP RUNNING" in _run_cmd(["hciconfig", bt_iface], timeout=5).stdout
 
-    bt_ok = False
-    if _BT_IFACE_RE.fullmatch(bt_iface):
-        bt_out = _run_cmd(["hciconfig", bt_iface], timeout=5).stdout
-        if "UP RUNNING" not in bt_out:
-            _run_cmd(["sudo", "-n", "hciconfig", bt_iface, "up"], timeout=5)
-            bt_ok = "UP RUNNING" in _run_cmd(["hciconfig", bt_iface], timeout=5).stdout
-        else:
-            bt_ok = True
 
+def _ensure_wifi_alive(wifi_iface: str, mon_iface: str) -> tuple[bool, bool]:
     wifi_ok = False
-    mon_ok = False
     if _valid_iface(wifi_iface):
-        wifi_out = _run_cmd(["iw", "dev", wifi_iface, "info"], timeout=5).stdout
-        wifi_ok = "Interface" in wifi_out
+        wifi_ok = "Interface" in _run_cmd(["iw", "dev", wifi_iface, "info"], timeout=5).stdout
         if wifi_ok:
             _run_cmd(["sudo", "-n", "ip", "link", "set", wifi_iface, "up"], timeout=5)
             if wifi_iface != "wlan0":
                 _run_cmd(["sudo", "-n", "nmcli", "device", "set", wifi_iface, "managed", "no"], timeout=5)
 
+    mon_ok = False
     if _valid_iface(mon_iface):
         mon_out = _run_cmd(["iw", "dev", mon_iface, "info"], timeout=5).stdout
         mon_ok = "Interface" in mon_out and "type monitor" in mon_out
@@ -131,6 +135,14 @@ def ensure_hardware_alive() -> dict:
             _run_cmd(["sudo", "-n", "ip", "link", "set", mon_iface, "up"], timeout=5)
             mon_out2 = _run_cmd(["iw", "dev", mon_iface, "info"], timeout=5).stdout
             mon_ok = "Interface" in mon_out2 and "type monitor" in mon_out2
+    return wifi_ok, mon_ok
+
+
+def ensure_hardware_alive() -> dict:
+    bt_iface = detect_bt_interface()
+    wifi_iface, mon_iface = detect_wifi_interfaces()
+    bt_ok = _ensure_bt_alive(bt_iface)
+    wifi_ok, mon_ok = _ensure_wifi_alive(wifi_iface, mon_iface)
 
     return {
         "bt_online": bt_ok,
@@ -165,54 +177,60 @@ def classify_sdp_risks(services: List[str]) -> List[str]:
     return risks
 
 
-def scan_bluetooth_raw(bt_iface: str) -> List[dict]:
-    """Scan Bluetooth Classic + BLE via btmgmt find (with real RSSI), falling back to hcitool inq."""
-    if not _BT_IFACE_RE.fullmatch(bt_iface):
-        return []
+def _scan_btmgmt(bt_iface: str) -> Dict[str, dict]:
     devices: Dict[str, dict] = {}
     bt_idx = bt_iface.removeprefix("hci")
-
     btmgmt_proc = _run_cmd(["sudo", "-n", "btmgmt", "--index", bt_idx, "find"], timeout=12)
     cur_mac = None
     for raw_line in btmgmt_proc.stdout.splitlines():
         line = raw_line.strip()
         if "dev_found:" in line:
-            m_found = re.search(r"dev_found:\s+([0-9A-Fa-f:]{17})\s+type\s+(.+?)\s+rssi\s+(-?\d+)", line)
-            if m_found:
-                cur_mac = m_found.group(1).upper()
-                dev_type = sanitize_label(m_found.group(2), 32)
-                rssi = float(m_found.group(3))
-                prev_name = devices.get(cur_mac, {}).get("name")
-                default_name = f"BT ({dev_type})"
-                devices[cur_mac] = {
-                    "mac": cur_mac,
-                    "name": prev_name if (prev_name and not prev_name.startswith("BT (")) else default_name,
-                    "rssi": rssi,
-                    "security": dev_type,
-                }
-            else:
+            m_found = _BTMGMT_FOUND_RE.search(line)
+            if not m_found:
                 cur_mac = None
-        elif cur_mac and (line.startswith("name ") or line.startswith("short name ")):
-            raw_name = line.split("name ", 1)[1].strip()
-            clean_name = sanitize_label(raw_name, 64)
+                continue
+            cur_mac = m_found.group(1).upper()
+            dev_type = sanitize_label(m_found.group(2), 32)
+            prev_name = devices.get(cur_mac, {}).get("name")
+            default_name = f"BT ({dev_type})"
+            devices[cur_mac] = {
+                "mac": cur_mac,
+                "name": prev_name if (prev_name and not prev_name.startswith("BT (")) else default_name,
+                "rssi": float(m_found.group(3)),
+                "security": dev_type,
+            }
+        elif cur_mac and line.startswith(("name ", "short name ")):
+            clean_name = sanitize_label(line.split("name ", 1)[1].strip(), 64)
             if clean_name:
                 devices[cur_mac]["name"] = clean_name
+    return devices
 
+
+def _scan_hcitool_inq(bt_iface: str) -> Dict[str, dict]:
+    devices: Dict[str, dict] = {}
+    inq_proc = _run_cmd(["hcitool", "-i", bt_iface, "inq", "--flush"], timeout=15)
+    for line in inq_proc.stdout.splitlines()[1:]:
+        parts = line.strip().split()
+        if parts and _MAC_RE.fullmatch(parts[0]):
+            mac = parts[0].upper()
+            m_cod = re.search(r"class:\s*(0x[0-9a-fA-F]+)", line)
+            cod = m_cod.group(1) if m_cod else "0x000000"
+            devices[mac] = {
+                "mac": mac,
+                "name": decode_bt_cod(cod),
+                "rssi": -60.0,
+                "security": "Bluetooth Classic",
+            }
+    return devices
+
+
+def scan_bluetooth_raw(bt_iface: str) -> List[dict]:
+    """Scan Bluetooth Classic + BLE via btmgmt find (with real RSSI), falling back to hcitool inq."""
+    if not _BT_IFACE_RE.fullmatch(bt_iface):
+        return []
+    devices = _scan_btmgmt(bt_iface)
     if not devices:
-        inq_proc = _run_cmd(["hcitool", "-i", bt_iface, "inq", "--flush"], timeout=15)
-        for line in inq_proc.stdout.splitlines()[1:]:
-            parts = line.strip().split()
-            if len(parts) >= 1 and _MAC_RE.fullmatch(parts[0]):
-                mac = parts[0].upper()
-                m_cod = re.search(r"class:\s*(0x[0-9a-fA-F]+)", line)
-                cod = m_cod.group(1) if m_cod else "0x000000"
-                devices[mac] = {
-                    "mac": mac,
-                    "name": decode_bt_cod(cod),
-                    "rssi": -60.0,
-                    "security": "Bluetooth Classic",
-                }
-
+        devices = _scan_hcitool_inq(bt_iface)
     return list(devices.values())
 
 
@@ -228,6 +246,72 @@ def _freq_to_channel(freq_mhz: int) -> int:
     return 1
 
 
+def _finalize_wifi_ap(ap: dict) -> dict:
+    if ap.get("has_sae"):
+        sec = "WPA3-SAE (PMF-Required)"
+    elif ap.get("mfp_required"):
+        sec = "WPA2 (PMF-Required)"
+    elif ap.get("mfp_capable"):
+        sec = "WPA2 (PMF-Capable)"
+    elif ap.get("has_rsn"):
+        sec = "WPA2 (No PMF)"
+    elif ap.get("has_wpa"):
+        sec = "WPA1 (Legacy)"
+    elif ap.get("has_wep"):
+        sec = "WEP (Insecure)"
+    else:
+        sec = "Open / Unencrypted"
+
+    flags: List[str] = []
+    if ap.get("has_wps"):
+        flags.append("WPS")
+    if ap.get("has_tkip"):
+        flags.append("TKIP")
+    if flags:
+        sec = f"{sec} [{', '.join(flags)}]"
+    ap["security_info"] = sec
+    return ap
+
+
+def _parse_wifi_ap_line(cur: dict, line: str) -> None:
+    if line.startswith("freq:"):
+        m_freq = re.search(r"freq:\s*(\d+(?:\.\d+)?)", line)
+        if m_freq:
+            cur["channel"] = _freq_to_channel(int(float(m_freq.group(1))))
+    elif line.startswith("signal:"):
+        m_sig = re.search(r"(-?\d{1,3}(?:\.\d+)?)\s*dBm", line)
+        if m_sig:
+            cur["signal"] = float(m_sig.group(1))
+    elif "primary channel:" in line:
+        m_ch = re.search(r"primary channel:\s*(\d+)", line)
+        if m_ch:
+            cur["channel"] = int(m_ch.group(1))
+    elif line.startswith("SSID:"):
+        raw_ssid = line.split(":", 1)[1].strip()
+        if not raw_ssid or raw_ssid.replace("\\x00", "") == "":
+            cur["ssid"] = HIDDEN_SSID
+        else:
+            cur["ssid"] = sanitize_label(raw_ssid, 64) or HIDDEN_SSID
+    elif line.startswith("capability:") and "Privacy" in line:
+        cur["has_wep"] = True
+    elif line.startswith("RSN:"):
+        cur["has_rsn"] = True
+    elif line.startswith("WPA:"):
+        cur["has_wpa"] = True
+    elif line.startswith("WPS:"):
+        cur["has_wps"] = True
+    if "SAE" in line:
+        cur["has_sae"] = True
+    if "MFP-required" in line:
+        cur["mfp_required"] = True
+    if "MFP-capable" in line:
+        cur["mfp_capable"] = True
+    if "TKIP" in line:
+        cur["has_tkip"] = True
+    if "WEP" in line:
+        cur["has_wep"] = True
+
+
 def scan_wifi_raw(interface: str) -> List[dict]:
     """Scan 2.4 GHz, 5 GHz & 6 GHz Wi-Fi APs and parse RSN/WPA/WPA3/802.11w PMF, WPS, and legacy ciphers."""
     if not _valid_iface(interface):
@@ -236,42 +320,16 @@ def scan_wifi_raw(interface: str) -> List[dict]:
     aps: List[dict] = []
     cur: dict = {}
 
-    def finalize_ap(ap: dict) -> dict:
-        if ap.get("has_sae"):
-            sec = "WPA3-SAE (PMF-Required)"
-        elif ap.get("mfp_required"):
-            sec = "WPA2 (PMF-Required)"
-        elif ap.get("mfp_capable"):
-            sec = "WPA2 (PMF-Capable)"
-        elif ap.get("has_rsn"):
-            sec = "WPA2 (No PMF)"
-        elif ap.get("has_wpa"):
-            sec = "WPA1 (Legacy)"
-        elif ap.get("has_wep"):
-            sec = "WEP (Insecure)"
-        else:
-            sec = "Open / Unencrypted"
-
-        flags: List[str] = []
-        if ap.get("has_wps"):
-            flags.append("WPS")
-        if ap.get("has_tkip"):
-            flags.append("TKIP")
-        if flags:
-            sec = f"{sec} [{', '.join(flags)}]"
-        ap["security_info"] = sec
-        return ap
-
     for raw_line in proc.stdout.splitlines():
         m_bss = re.match(r"^BSS\s+([0-9a-fA-F:]{17})\b", raw_line)
         if m_bss:
             if "bssid" in cur:
-                aps.append(finalize_ap(cur))
+                aps.append(_finalize_wifi_ap(cur))
             cur = {
                 "bssid": m_bss.group(1).upper(),
                 "channel": 1,
                 "signal": -70.0,
-                "ssid": "<Hidden>",
+                "ssid": HIDDEN_SSID,
                 "has_rsn": False,
                 "has_wpa": False,
                 "has_sae": False,
@@ -282,50 +340,56 @@ def scan_wifi_raw(interface: str) -> List[dict]:
                 "has_wep": False,
             }
             continue
-
-        if not cur:
-            continue
-        line = raw_line.strip()
-        if line.startswith("freq:"):
-            m_freq = re.search(r"freq:\s*(\d+(?:\.\d+)?)", line)
-            if m_freq:
-                cur["channel"] = _freq_to_channel(int(float(m_freq.group(1))))
-        elif line.startswith("signal:"):
-            m_sig = re.search(r"(-?\d+(?:\.\d+)?)\s*dBm", line)
-            if m_sig:
-                cur["signal"] = float(m_sig.group(1))
-        elif "primary channel:" in line:
-            m_ch = re.search(r"primary channel:\s*(\d+)", line)
-            if m_ch:
-                cur["channel"] = int(m_ch.group(1))
-        elif line.startswith("SSID:"):
-            raw_ssid = line.split(":", 1)[1].strip()
-            if not raw_ssid or re.fullmatch(r"(?:\\x00)+", raw_ssid):
-                cur["ssid"] = "<Hidden>"
-            else:
-                cur["ssid"] = sanitize_label(raw_ssid, 64) or "<Hidden>"
-        elif line.startswith("capability:") and "Privacy" in line:
-            cur["has_wep"] = True
-        elif line.startswith("RSN:"):
-            cur["has_rsn"] = True
-        elif line.startswith("WPA:"):
-            cur["has_wpa"] = True
-        elif "SAE" in line:
-            cur["has_sae"] = True
-        elif "MFP-required" in line:
-            cur["mfp_required"] = True
-        elif "MFP-capable" in line:
-            cur["mfp_capable"] = True
-        elif line.startswith("WPS:"):
-            cur["has_wps"] = True
-        elif "TKIP" in line:
-            cur["has_tkip"] = True
-        elif "WEP" in line:
-            cur["has_wep"] = True
+        if cur:
+            _parse_wifi_ap_line(cur, raw_line.strip())
 
     if "bssid" in cur:
-        aps.append(finalize_ap(cur))
+        aps.append(_finalize_wifi_ap(cur))
     return aps
+
+
+def _process_sniff_line(line: str, active_ch: int, state: dict) -> None:
+    parts = line.split("\t")
+    if len(parts) < 6:
+        return
+    subtype, sa, da, bssid, raw_ssid, sig = [p.strip() for p in parts[:6]]
+    eapol_type = parts[6].strip() if len(parts) > 6 else ""
+    fc_type = parts[7].strip() if len(parts) > 7 else ""
+    fc_ds = parts[8].strip() if len(parts) > 8 else ""
+    cat_code = parts[9].strip() if len(parts) > 9 else ""
+    act_code = parts[10].strip() if len(parts) > 10 else ""
+    sa, da, bssid = sa.upper(), da.upper(), bssid.upper()
+    ssid = sanitize_label(raw_ssid, 64)
+    try:
+        rssi = float(sig.split(",")[0]) if sig else -68.0
+    except ValueError:
+        rssi = -68.0
+
+    if eapol_type:
+        state["eapol_count"] += 1
+
+    if subtype in ("0x000c", "0x0c", "0x000a", "0x0a", "12", "10"):
+        state["deauth_count"] += 1
+        key = bssid or sa or "UNKNOWN"
+        state["deauth_targets"][key] = {"bssid": bssid or sa, "target_client": da or "FF:FF:FF:FF:FF:FF", "rssi": rssi}
+    elif subtype in ("0x000b", "0x0b", "0x0000", "0x00", "0x0002", "0x02", "11", "0", "2"):
+        state["auth_assoc_count"] += 1
+    elif subtype in ("0x000d", "0x0d", "13") and cat_code == "0" and act_code == "4":
+        state["csa_count"] += 1
+    elif subtype in ("0x0008", "0x08", "8") and ssid:
+        state["beacon_ssids"].add(ssid)
+    elif subtype in ("0x0004", "0x04", "4") and _MAC_RE.fullmatch(sa):
+        prev_ssid = state["probe_clients"].get(sa, {}).get("ssid", "")
+        fallback = prev_ssid if prev_ssid and prev_ssid != "<Broadcast Probe>" else "<Broadcast Probe>"
+        state["probe_clients"][sa] = {"mac": sa, "ssid": ssid or fallback, "rssi": rssi, "channel": active_ch}
+    elif subtype in ("0x0005", "0x05", "5") and ssid and _MAC_RE.fullmatch(bssid):
+        state["uncloaked_ssids"].setdefault(bssid, ssid)
+        state["probe_resp_by_bssid"].setdefault(bssid, set()).add(ssid)
+    elif fc_type == "2" and _MAC_RE.fullmatch(bssid):
+        if fc_ds in ("0x01", "1") and _MAC_RE.fullmatch(sa) and sa != bssid:
+            state["associations"][sa] = bssid
+        elif fc_ds in ("0x02", "2") and _MAC_RE.fullmatch(da) and da != bssid and da != "FF:FF:FF:FF:FF:FF":
+            state["associations"][da] = bssid
 
 
 def hop_and_sniff_monitor(mon_iface: str) -> dict:
@@ -337,6 +401,18 @@ def hop_and_sniff_monitor(mon_iface: str) -> dict:
     - Client <-> BSSID Data/EAPOL associations
     """
     global _hop_index
+    state: dict = {
+        "deauth_count": 0,
+        "auth_assoc_count": 0,
+        "csa_count": 0,
+        "eapol_count": 0,
+        "beacon_ssids": set(),
+        "probe_resp_by_bssid": {},
+        "deauth_targets": {},
+        "probe_clients": {},
+        "uncloaked_ssids": {},
+        "associations": {},
+    }
     if not _valid_iface(mon_iface):
         return {
             "channel": 6,
@@ -361,116 +437,34 @@ def hop_and_sniff_monitor(mon_iface: str) -> dict:
 
         proc = _run_cmd(
             [
-                "tshark",
-                "-n",
-                "-i",
-                mon_iface,
-                "-a",
-                "duration:1",
-                "-T",
-                "fields",
-                "-e",
-                "wlan.fc.type_subtype",
-                "-e",
-                "wlan.sa",
-                "-e",
-                "wlan.da",
-                "-e",
-                "wlan.bssid",
-                "-e",
-                "wlan.ssid",
-                "-e",
-                "wlan_radio.signal_dbm",
-                "-e",
-                "eapol.type",
-                "-e",
-                "wlan.fc.type",
-                "-e",
-                "wlan.fc.ds",
-                "-e",
-                "wlan.fixed.category_code",
-                "-e",
-                "wlan.fixed.action_code",
+                "tshark", "-n", "-i", mon_iface, "-a", "duration:1", "-T", "fields",
+                "-e", "wlan.fc.type_subtype", "-e", "wlan.sa", "-e", "wlan.da",
+                "-e", "wlan.bssid", "-e", "wlan.ssid", "-e", "wlan_radio.signal_dbm",
+                "-e", "eapol.type", "-e", "wlan.fc.type", "-e", "wlan.fc.ds",
+                "-e", "wlan.fixed.category_code", "-e", "wlan.fixed.action_code",
             ],
             timeout=5,
         )
 
-    deauth_count = 0
-    auth_assoc_count = 0
-    csa_count = 0
-    eapol_count = 0
-    beacon_ssids: set[str] = set()
-    probe_resp_by_bssid: Dict[str, set[str]] = {}
-    deauth_targets: Dict[str, dict] = {}
-    probe_clients: Dict[str, dict] = {}
-    uncloaked_ssids: Dict[str, str] = {}
-    associations: Dict[str, str] = {}
-
     for line in proc.stdout.splitlines():
-        parts = line.split("\t")
-        if len(parts) < 6:
-            continue
-        subtype, sa, da, bssid, raw_ssid, sig = [p.strip() for p in parts[:6]]
-        eapol_type = parts[6].strip() if len(parts) > 6 else ""
-        fc_type = parts[7].strip() if len(parts) > 7 else ""
-        fc_ds = parts[8].strip() if len(parts) > 8 else ""
-        cat_code = parts[9].strip() if len(parts) > 9 else ""
-        act_code = parts[10].strip() if len(parts) > 10 else ""
-        sa = sa.upper()
-        da = da.upper()
-        bssid = bssid.upper()
-        ssid = sanitize_label(raw_ssid, 64)
-        try:
-            rssi = float(sig.split(",")[0]) if sig else -68.0
-        except ValueError:
-            rssi = -68.0
-
-        if eapol_type:
-            eapol_count += 1
-
-        if subtype in ("0x000c", "0x0c", "0x000a", "0x0a", "12", "10"):
-            deauth_count += 1
-            key = bssid or sa or "UNKNOWN"
-            deauth_targets[key] = {
-                "bssid": bssid or sa,
-                "target_client": da or "FF:FF:FF:FF:FF:FF",
-                "rssi": rssi,
-            }
-        elif subtype in ("0x000b", "0x0b", "0x0000", "0x00", "0x0002", "0x02", "11", "0", "2"):
-            auth_assoc_count += 1
-        elif subtype in ("0x000d", "0x0d", "13") and cat_code == "0" and act_code == "4":
-            csa_count += 1
-        elif subtype in ("0x0008", "0x08", "8") and ssid:
-            beacon_ssids.add(ssid)
-        elif subtype in ("0x0004", "0x04", "4") and _MAC_RE.fullmatch(sa):
-            prev_ssid = probe_clients.get(sa, {}).get("ssid", "")
-            final_ssid = ssid or (prev_ssid if prev_ssid and prev_ssid != "<Broadcast Probe>" else "<Broadcast Probe>")
-            probe_clients[sa] = {"mac": sa, "ssid": final_ssid, "rssi": rssi, "channel": active_ch}
-        elif subtype in ("0x0005", "0x05", "5") and ssid and _MAC_RE.fullmatch(bssid):
-            uncloaked_ssids.setdefault(bssid, ssid)
-            probe_resp_by_bssid.setdefault(bssid, set()).add(ssid)
-        elif fc_type == "2" and _MAC_RE.fullmatch(bssid):
-            if fc_ds in ("0x01", "1") and _MAC_RE.fullmatch(sa) and sa != bssid:
-                associations[sa] = bssid
-            elif fc_ds in ("0x02", "2") and _MAC_RE.fullmatch(da) and da != bssid and da != "FF:FF:FF:FF:FF:FF":
-                associations[da] = bssid
+        _process_sniff_line(line, active_ch, state)
 
     karma_bssids = [
         {"bssid": b, "ssids": sorted(ssids)}
-        for b, ssids in probe_resp_by_bssid.items()
+        for b, ssids in state["probe_resp_by_bssid"].items()
         if len(ssids) >= 3
     ]
 
     return {
         "channel": active_ch,
-        "deauth_count": deauth_count,
-        "deauth_targets": list(deauth_targets.values()),
-        "auth_assoc_count": auth_assoc_count,
-        "csa_count": csa_count,
-        "eapol_count": eapol_count,
-        "beacon_ssid_count": len(beacon_ssids),
+        "deauth_count": state["deauth_count"],
+        "deauth_targets": list(state["deauth_targets"].values()),
+        "auth_assoc_count": state["auth_assoc_count"],
+        "csa_count": state["csa_count"],
+        "eapol_count": state["eapol_count"],
+        "beacon_ssid_count": len(state["beacon_ssids"]),
         "karma_bssids": karma_bssids,
-        "probe_clients": list(probe_clients.values()),
-        "uncloaked_ssids": uncloaked_ssids,
-        "associations": associations,
+        "probe_clients": list(state["probe_clients"].values()),
+        "uncloaked_ssids": state["uncloaked_ssids"],
+        "associations": state["associations"],
     }
