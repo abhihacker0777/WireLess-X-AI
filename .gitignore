@@ -1,6 +1,7 @@
 # Environment secrets
 .env
-*.env.local
+.env.*
+!.env.example
 
 # Python & Backend artifacts
 backend/.venv/
@@ -10,8 +11,11 @@ __pycache__/
 *.db-wal
 *.db-shm
 *.pcap
+*.btsnoop
 *.pdf
+backend/allowlist.json
 
 # Frontend
 frontend/node_modules/
 frontend/dist/
+frontend/tsconfig.tsbuildinfo

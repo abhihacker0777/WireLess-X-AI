@@ -76,7 +76,7 @@ cp backend/.env.example backend/.env
 cp frontend/.env.example frontend/.env
 ```
 
-- **Backend (`backend/.env`):** `GEMINI_API_KEY`, `GEMINI_MODEL`, `BACKEND_HOST`, `BACKEND_PORT`, `CORS_ORIGINS`, `API_TOKEN`, `DB_PATH`, `BT_INTERFACE`, `WIFI_INTERFACE`, `WIFI_MON_INTERFACE`, `CHANNEL_HOP_LIST`, `RSSI_TX_POWER_WIFI`, `RSSI_TX_POWER_BT`, `BASELINE_ALLOWLIST_PATH`, `MAX_LOG_RETENTION`, `WEBHOOK_URL`.
+- **Backend (`backend/.env`):** `GEMINI_API_KEY`, `GEMINI_MODEL`, `BACKEND_HOST`, `BACKEND_PORT`, `CORS_ORIGINS`, `API_TOKEN`, `DB_PATH`, `REPORT_PDF_FILENAME`, `PCAP_CAPTURE_FILENAME`, `BTSNOOP_CAPTURE_FILENAME`, `PCAP_CAPTURE_DURATION_SEC`, `ALERT_COOLDOWN_SEC`, `SCAN_INTERVAL_SEC`, `BT_INTERFACE`, `WIFI_INTERFACE`, `WIFI_MON_INTERFACE`, `CHANNEL_HOP_LIST`, `RSSI_TX_POWER_WIFI`, `RSSI_TX_POWER_BT`, `BASELINE_ALLOWLIST_PATH`, `MAX_LOG_RETENTION`, `WEBHOOK_URL`.
 - **Frontend (`frontend/.env`):** `VITE_API_BASE_URL`, `VITE_WS_URL`, `VITE_API_TOKEN`.
 
 ---
@@ -112,7 +112,7 @@ Open **<http://localhost:5173>** for the dashboard and **<http://localhost:8000/
 
 | Method | Endpoint | Description |
 | :--- | :--- | :--- |
-| `WS` | `/ws/telemetry` | Live device inventory, spectrum, alerts & hardware status (`?token=` if `API_TOKEN` set) |
+| `WS` | `/ws/telemetry` | Live device inventory, spectrum, alerts & hardware status (first-message auth or `Authorization: Bearer` if `API_TOKEN` set) |
 | `POST` | `/api/devices/{mac}/trust` | Set device status (`TRUSTED`, `BLOCKED`, `UNKNOWN`) + `bluetoothctl` enforcement |
 | `GET/POST` | `/api/allowlist` | Read or update authorized baseline MAC allowlist |
 | `GET` | `/api/ledger/verify` | Verify SHA-256 hash-chain integrity across all alerts |
@@ -130,5 +130,3 @@ Open **<http://localhost:5173>** for the dashboard and **<http://localhost:8000/
 ## Ethical & Legal Disclaimer
 
 This software is intended strictly for **defensive wireless monitoring, academic research, and authorized security auditing on hardware and networks you own or have explicit permission to test**.
-
-# WireLess-X-AI

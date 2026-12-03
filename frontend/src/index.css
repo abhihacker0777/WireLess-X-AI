@@ -7,17 +7,36 @@ html, body {
   padding: 0;
   background: #070b14;
   color: #e2e8f0;
-  overflow-x: hidden;
+}
+
+body {
+  overflow-x: clip;
+  scrollbar-width: thin;
+  scrollbar-color: #334155 #0f172a;
+}
+
+* {
+  scrollbar-width: thin;
+  scrollbar-color: #334155 #0f172a;
+}
+
+button:focus-visible,
+input:focus-visible,
+select:focus-visible {
+  outline: 2px solid #38bdf8;
+  outline-offset: 2px;
 }
 
 .wsoc-container {
   background: #070b14;
   color: #e2e8f0;
   min-height: 100vh;
+  min-height: 100dvh;
   padding: clamp(12px, 2.5vw, 20px);
   font-family: Inter, system-ui, sans-serif;
-  max-width: 100vw;
-  overflow-x: hidden;
+  width: 100%;
+  max-width: 100%;
+  overflow-x: clip;
 }
 
 .kpi-grid {
@@ -39,7 +58,6 @@ html, body {
 .kpi-grid > *,
 .agents-grid > * {
   min-width: 0;
-  height: 100%;
 }
 
 .agents-grid {
@@ -53,7 +71,6 @@ html, body {
 .purple-drawer,
 pre {
   overflow-wrap: anywhere;
-  word-break: break-word;
   max-width: 100%;
 }
 
@@ -69,6 +86,7 @@ pre {
   right: 16px;
   width: min(380px, calc(100vw - 32px));
   max-height: calc(100vh - 32px);
+  max-height: calc(100dvh - 32px);
   overflow-y: auto;
   background: #111827;
   border: 1px solid #38bdf8;
@@ -78,12 +96,20 @@ pre {
   z-index: 50;
 }
 
+.purple-backdrop {
+  position: fixed;
+  inset: 0;
+  background: rgba(2, 6, 23, 0.6);
+  z-index: 55;
+}
+
 .purple-drawer {
   position: fixed;
   top: 0;
   right: 0;
   width: min(400px, 100vw);
   height: 100vh;
+  height: 100dvh;
   background: #0f172a;
   border-left: 1px solid #7c3aed;
   padding: 20px;
@@ -93,6 +119,68 @@ pre {
   flex-direction: column;
   gap: 12px;
   overflow-y: auto;
+}
+
+.devices-toolbar {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  flex: 1 1 auto;
+}
+
+.devices-search {
+  background: #070b14;
+  border: 1px solid #334155;
+  border-radius: 6px;
+  padding: 6px 10px;
+  color: #e2e8f0;
+  font-size: 0.8rem;
+  min-width: 0;
+  width: 240px;
+  max-width: 100%;
+}
+
+.devices-filters {
+  display: flex;
+  gap: 5px;
+  flex-wrap: wrap;
+  align-items: center;
+}
+
+.devices-mobile-cards {
+  display: none;
+}
+
+@media (max-width: 768px) {
+  .devices-desktop-table {
+    display: none;
+  }
+
+  .devices-mobile-cards {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+
+  .devices-toolbar {
+    flex: 1 1 100%;
+    justify-content: flex-start;
+  }
+
+  .devices-search {
+    width: 100%;
+  }
+
+  .devices-filters {
+    width: 100%;
+  }
+
+  .devices-filters button {
+    flex: 1 1 auto;
+    text-align: center;
+  }
 }
 
 @media (max-width: 1024px) {

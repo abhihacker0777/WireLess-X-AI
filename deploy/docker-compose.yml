@@ -1,15 +1,25 @@
 services:
   backend:
     image: python:3.14-slim
-    network_mode: host
-    privileged: true
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    cap_add:
+      - NET_ADMIN
+      - NET_RAW
+    ports:
+      - "127.0.0.1:8000:8000"
     working_dir: /app/backend
     volumes:
-      - ../backend:/app/backend
-      - /dev/bus/usb:/dev/bus/usb
+      - ../backend:/app/backend:ro
+    tmpfs:
+      - /tmp
+    pids_limit: 256
+    mem_limit: 512m
     env_file:
       - ../backend/.env
     command: >
-      sh -c "pip install -r requirements.txt &&
-             uvicorn main:app --host 0.0.0.0 --port 8000"
+      sh -c "pip install --no-cache-dir -r requirements.txt &&
+             exec uvicorn main:app --host 127.0.0.1 --port 8000"
     restart: unless-stopped
