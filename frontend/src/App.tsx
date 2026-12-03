@@ -421,7 +421,7 @@ function PurpleTestingDrawer({
 
 interface HeaderBarProps {
   live: boolean;
-  hardware?: TelemetryState['hardware'];
+  hardware: TelemetryState['hardware'];
   soundEnabled: boolean;
   purpleDrawerOpen: boolean;
   copilotOpen: boolean;
