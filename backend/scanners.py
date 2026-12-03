@@ -352,6 +352,19 @@ def _parse_sniff_rssi(sig: str) -> float:
         return -68.0
 
 
+def _handle_probe_frame(subtype: str, sa: str, bssid: str, ssid: str, rssi: float, active_ch: int, state: dict) -> bool:
+    if subtype in ("0x0004", "0x04", "4") and _MAC_RE.fullmatch(sa):
+        prev_ssid = state["probe_clients"].get(sa, {}).get("ssid", "")
+        fallback = prev_ssid if prev_ssid and prev_ssid != "<Broadcast Probe>" else "<Broadcast Probe>"
+        state["probe_clients"][sa] = {"mac": sa, "ssid": ssid or fallback, "rssi": rssi, "channel": active_ch}
+        return True
+    if subtype in ("0x0005", "0x05", "5") and ssid and _MAC_RE.fullmatch(bssid):
+        state["uncloaked_ssids"].setdefault(bssid, ssid)
+        state["probe_resp_by_bssid"].setdefault(bssid, set()).add(ssid)
+        return True
+    return False
+
+
 def _handle_sniff_mgmt(subtype: str, sa: str, da: str, bssid: str, ssid: str, rssi: float, active_ch: int, cat_code: str, act_code: str, state: dict) -> bool:
     if subtype in ("0x000c", "0x0c", "0x000a", "0x0a", "12", "10"):
         state["deauth_count"] += 1
@@ -367,16 +380,7 @@ def _handle_sniff_mgmt(subtype: str, sa: str, da: str, bssid: str, ssid: str, rs
     if subtype in ("0x0008", "0x08", "8") and ssid:
         state["beacon_ssids"].add(ssid)
         return True
-    if subtype in ("0x0004", "0x04", "4") and _MAC_RE.fullmatch(sa):
-        prev_ssid = state["probe_clients"].get(sa, {}).get("ssid", "")
-        fallback = prev_ssid if prev_ssid and prev_ssid != "<Broadcast Probe>" else "<Broadcast Probe>"
-        state["probe_clients"][sa] = {"mac": sa, "ssid": ssid or fallback, "rssi": rssi, "channel": active_ch}
-        return True
-    if subtype in ("0x0005", "0x05", "5") and ssid and _MAC_RE.fullmatch(bssid):
-        state["uncloaked_ssids"].setdefault(bssid, ssid)
-        state["probe_resp_by_bssid"].setdefault(bssid, set()).add(ssid)
-        return True
-    return False
+    return _handle_probe_frame(subtype, sa, bssid, ssid, rssi, active_ch, state)
 
 
 def _process_sniff_line(line: str, active_ch: int, state: dict) -> None:

@@ -419,6 +419,119 @@ function PurpleTestingDrawer({
   );
 }
 
+interface HeaderBarProps {
+  live: boolean;
+  hardware?: TelemetryState['hardware'];
+  soundEnabled: boolean;
+  purpleDrawerOpen: boolean;
+  copilotOpen: boolean;
+  onToggleSound: () => void;
+  onTogglePurple: () => void;
+  onToggleCopilot: () => void;
+  onDownload: (path: string, fallbackName: string) => void;
+}
+
+function HeaderBar({
+  live, hardware, soundEnabled, purpleDrawerOpen, copilotOpen,
+  onToggleSound, onTogglePurple, onToggleCopilot, onDownload,
+}: Readonly<HeaderBarProps>) {
+  return (
+    <header style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: '12px', borderBottom: '1px solid #1e293b', paddingBottom: '16px', marginBottom: '20px' }}>
+      <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
+        <ShieldAlert size={34} color="#38bdf8" aria-hidden="true" />
+        <div>
+          <h1 style={{ margin: 0, fontSize: '1.45rem', letterSpacing: '0.06em' }}>WIRELESS-X AI</h1>
+          <span style={{ fontSize: '0.8rem', color: '#94a3b8' }}>Wireless Threat Detection, Proximity Radar &amp; Security Audit Console</span>
+        </div>
+      </div>
+
+      <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px', alignItems: 'center' }}>
+        <span role="status" aria-live="polite" style={{ background: '#111827', border: '1px solid #1f2937', padding: '7px 10px', borderRadius: '8px', fontSize: '0.78rem', display: 'flex', alignItems: 'center', gap: '6px' }}>
+          <span aria-hidden="true" style={{ width: 8, height: 8, borderRadius: '50%', background: live ? '#22c55e' : '#eab308' }} />
+          {live ? 'Sensor Online' : 'Waiting for Sensor'}
+        </span>
+
+        {live && hardware && (
+          <span style={{ background: '#111827', border: '1px solid #1f2937', padding: '7px 10px', borderRadius: '8px', fontSize: '0.75rem', color: '#94a3b8', display: 'flex', flexWrap: 'wrap', gap: '8px' }}>
+            <span style={{ color: hardware.bt_online ? '#4ade80' : '#f87171' }}>
+              BT:{hardware.bt_iface || 'hci0'} ({hardware.bt_online ? 'up' : 'down'})
+            </span>
+            <span style={{ color: hardware.wifi_online ? '#4ade80' : '#f87171' }}>
+              WiFi:{hardware.wifi_iface || 'wlan1'} ({hardware.wifi_online ? 'up' : 'down'})
+            </span>
+            <span style={{ color: hardware.mon_online ? '#4ade80' : '#eab308' }}>
+              Mon:{hardware.mon_iface || 'wlan1mon'} ({hardware.mon_online ? 'up' : 'off'})
+            </span>
+          </span>
+        )}
+
+        <button
+          type="button"
+          aria-pressed={soundEnabled}
+          aria-label={soundEnabled ? 'Mute alert sounds' : 'Unmute alert sounds'}
+          onClick={onToggleSound}
+          style={{ background: '#1e293b', color: '#e2e8f0', border: '1px solid #334155', padding: '8px 12px', borderRadius: '8px', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '5px', fontSize: '0.8rem' }}
+        >
+          {soundEnabled ? <Volume2 size={15} aria-hidden="true" /> : <VolumeX size={15} aria-hidden="true" />}
+          {soundEnabled ? 'Alerts Sound On' : 'Muted'}
+        </button>
+
+        <button
+          type="button"
+          aria-expanded={purpleDrawerOpen}
+          aria-controls="purple-drawer"
+          onClick={onTogglePurple}
+          style={{ background: '#7c3aed', color: '#fff', border: 'none', padding: '8px 12px', borderRadius: '8px', cursor: 'pointer', fontWeight: 600, fontSize: '0.8rem' }}
+        >
+          Security Tests
+        </button>
+
+        <button
+          type="button"
+          aria-expanded={copilotOpen}
+          aria-controls="copilot-drawer"
+          onClick={onToggleCopilot}
+          style={{ background: '#1d4ed8', color: '#fff', border: 'none', padding: '8px 12px', borderRadius: '8px', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '6px', fontWeight: 600, fontSize: '0.8rem' }}
+        >
+          <Bot size={15} aria-hidden="true" /> Security Assistant
+        </button>
+
+        <button
+          type="button"
+          onClick={() => onDownload('/api/capture/pcap', 'wireless_x_live.pcap')}
+          style={{ background: '#0369a1', color: '#fff', border: 'none', padding: '8px 12px', borderRadius: '8px', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '5px', fontSize: '0.8rem', fontWeight: 600 }}
+        >
+          <FileDown size={14} aria-hidden="true" /> Wi-Fi PCAP
+        </button>
+
+        <button
+          type="button"
+          onClick={() => onDownload('/api/capture/btsnoop', 'wireless_x_bt.btsnoop')}
+          style={{ background: '#0369a1', color: '#fff', border: 'none', padding: '8px 12px', borderRadius: '8px', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '5px', fontSize: '0.8rem', fontWeight: 600 }}
+        >
+          <FileDown size={14} aria-hidden="true" /> BT Capture
+        </button>
+
+        <button
+          type="button"
+          onClick={() => onDownload('/api/export/devices.csv', 'wireless_x_devices.csv')}
+          style={{ background: '#1e293b', color: '#e2e8f0', border: '1px solid #334155', padding: '8px 12px', borderRadius: '8px', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '5px', fontSize: '0.8rem', fontWeight: 600 }}
+        >
+          <FileDown size={14} aria-hidden="true" /> Export CSV
+        </button>
+
+        <button
+          type="button"
+          onClick={() => onDownload('/api/report/pdf', 'WirelessX_Forensic_Report.pdf')}
+          style={{ background: '#0f766e', color: '#fff', border: 'none', padding: '8px 12px', borderRadius: '8px', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '5px', fontSize: '0.8rem', fontWeight: 600 }}
+        >
+          <FileDown size={14} aria-hidden="true" /> Export Report
+        </button>
+      </div>
+    </header>
+  );
+}
+
 export default function App() {
   const [data, setData] = useState<TelemetryState>(INITIAL_STATE);
   const [live, setLive] = useState(false);
@@ -731,105 +844,23 @@ export default function App() {
   return (
     <div className="wsoc-container">
       {/* HEADER */}
-      <header style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: '12px', borderBottom: '1px solid #1e293b', paddingBottom: '16px', marginBottom: '20px' }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
-          <ShieldAlert size={34} color="#38bdf8" aria-hidden="true" />
-          <div>
-            <h1 style={{ margin: 0, fontSize: '1.45rem', letterSpacing: '0.06em' }}>WIRELESS-X AI</h1>
-            <span style={{ fontSize: '0.8rem', color: '#94a3b8' }}>Wireless Threat Detection, Proximity Radar &amp; Security Audit Console</span>
-          </div>
-        </div>
-
-        <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px', alignItems: 'center' }}>
-          <span role="status" aria-live="polite" style={{ background: '#111827', border: '1px solid #1f2937', padding: '7px 10px', borderRadius: '8px', fontSize: '0.78rem', display: 'flex', alignItems: 'center', gap: '6px' }}>
-            <span aria-hidden="true" style={{ width: 8, height: 8, borderRadius: '50%', background: live ? '#22c55e' : '#eab308' }} />
-            {live ? 'Sensor Online' : 'Waiting for Sensor'}
-          </span>
-
-          {live && data.hardware && (
-            <span style={{ background: '#111827', border: '1px solid #1f2937', padding: '7px 10px', borderRadius: '8px', fontSize: '0.75rem', color: '#94a3b8', display: 'flex', flexWrap: 'wrap', gap: '8px' }}>
-              <span style={{ color: data.hardware.bt_online ? '#4ade80' : '#f87171' }}>
-                BT:{data.hardware.bt_iface || 'hci0'} ({data.hardware.bt_online ? 'up' : 'down'})
-              </span>
-              <span style={{ color: data.hardware.wifi_online ? '#4ade80' : '#f87171' }}>
-                WiFi:{data.hardware.wifi_iface || 'wlan1'} ({data.hardware.wifi_online ? 'up' : 'down'})
-              </span>
-              <span style={{ color: data.hardware.mon_online ? '#4ade80' : '#eab308' }}>
-                Mon:{data.hardware.mon_iface || 'wlan1mon'} ({data.hardware.mon_online ? 'up' : 'off'})
-              </span>
-            </span>
-          )}
-
-          <button
-            type="button"
-            aria-pressed={soundEnabled}
-            aria-label={soundEnabled ? 'Mute alert sounds' : 'Unmute alert sounds'}
-            onClick={() => setSoundEnabled(!soundEnabled)}
-            style={{ background: '#1e293b', color: '#e2e8f0', border: '1px solid #334155', padding: '8px 12px', borderRadius: '8px', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '5px', fontSize: '0.8rem' }}
-          >
-            {soundEnabled ? <Volume2 size={15} aria-hidden="true" /> : <VolumeX size={15} aria-hidden="true" />}
-            {soundEnabled ? 'Alerts Sound On' : 'Muted'}
-          </button>
-
-          <button
-            type="button"
-            aria-expanded={purpleDrawerOpen}
-            aria-controls="purple-drawer"
-            onClick={() => {
-              setCopilotOpen(false);
-              setPurpleDrawerOpen(!purpleDrawerOpen);
-            }}
-            style={{ background: '#7c3aed', color: '#fff', border: 'none', padding: '8px 12px', borderRadius: '8px', cursor: 'pointer', fontWeight: 600, fontSize: '0.8rem' }}
-          >
-            Security Tests
-          </button>
-
-          <button
-            type="button"
-            aria-expanded={copilotOpen}
-            aria-controls="copilot-drawer"
-            onClick={() => {
-              setPurpleDrawerOpen(false);
-              setCopilotOpen(!copilotOpen);
-            }}
-            style={{ background: '#1d4ed8', color: '#fff', border: 'none', padding: '8px 12px', borderRadius: '8px', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '6px', fontWeight: 600, fontSize: '0.8rem' }}
-          >
-            <Bot size={15} aria-hidden="true" /> Security Assistant
-          </button>
-
-          <button
-            type="button"
-            onClick={() => downloadAuthenticatedFile('/api/capture/pcap', 'wireless_x_live.pcap')}
-            style={{ background: '#0369a1', color: '#fff', border: 'none', padding: '8px 12px', borderRadius: '8px', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '5px', fontSize: '0.8rem', fontWeight: 600 }}
-          >
-            <FileDown size={14} aria-hidden="true" /> Wi-Fi PCAP
-          </button>
-
-          <button
-            type="button"
-            onClick={() => downloadAuthenticatedFile('/api/capture/btsnoop', 'wireless_x_bt.btsnoop')}
-            style={{ background: '#0369a1', color: '#fff', border: 'none', padding: '8px 12px', borderRadius: '8px', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '5px', fontSize: '0.8rem', fontWeight: 600 }}
-          >
-            <FileDown size={14} aria-hidden="true" /> BT Capture
-          </button>
-
-          <button
-            type="button"
-            onClick={() => downloadAuthenticatedFile('/api/export/devices.csv', 'wireless_x_devices.csv')}
-            style={{ background: '#1e293b', color: '#e2e8f0', border: '1px solid #334155', padding: '8px 12px', borderRadius: '8px', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '5px', fontSize: '0.8rem', fontWeight: 600 }}
-          >
-            <FileDown size={14} aria-hidden="true" /> Export CSV
-          </button>
-
-          <button
-            type="button"
-            onClick={() => downloadAuthenticatedFile('/api/report/pdf', 'WirelessX_Forensic_Report.pdf')}
-            style={{ background: '#0f766e', color: '#fff', border: 'none', padding: '8px 12px', borderRadius: '8px', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '5px', fontSize: '0.8rem', fontWeight: 600 }}
-          >
-            <FileDown size={14} aria-hidden="true" /> Export Report
-          </button>
-        </div>
-      </header>
+      <HeaderBar
+        live={live}
+        hardware={data.hardware}
+        soundEnabled={soundEnabled}
+        purpleDrawerOpen={purpleDrawerOpen}
+        copilotOpen={copilotOpen}
+        onToggleSound={() => setSoundEnabled(!soundEnabled)}
+        onTogglePurple={() => {
+          setCopilotOpen(false);
+          setPurpleDrawerOpen(!purpleDrawerOpen);
+        }}
+        onToggleCopilot={() => {
+          setPurpleDrawerOpen(false);
+          setCopilotOpen(!copilotOpen);
+        }}
+        onDownload={(path, fallbackName) => { void downloadAuthenticatedFile(path, fallbackName); }}
+      />
 
       <main>
         {/* KPI STRIP */}
