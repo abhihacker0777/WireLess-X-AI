@@ -5,7 +5,7 @@ import {
 import {
   Wifi, Bluetooth, Activity, FileDown, Bot, Check, Ban, Radar, Lock
 } from 'lucide-react';
-import { motion } from 'framer-motion';
+import { AnimatePresence, MotionConfig, motion } from 'framer-motion';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import { faShieldHalved, faRobot, faFileArrowDown, faVolumeHigh, faVolumeXmark } from '@fortawesome/free-solid-svg-icons';
 
@@ -172,7 +172,7 @@ function playSocChime() {
     osc.connect(gain);
     gain.connect(ctx.destination);
     osc.onended = () => {
-      void ctx.close().catch(() => {});
+      void ctx.close().catch(() => { });
     };
     osc.start();
     osc.stop(ctx.currentTime + 0.35);
@@ -246,14 +246,14 @@ function CopilotDrawer({
           Send
         </button>
       </form>
-      <button
+      <motion.button {...BTN_MOTION}
         type="button"
         onClick={onRunCycle}
         disabled={runningCycle}
         style={{ width: '100%', background: '#7c3aed', color: '#fff', border: 'none', borderRadius: '6px', padding: '7px 12px', cursor: runningCycle ? 'not-allowed' : 'pointer', fontSize: '0.78rem', fontWeight: 600, opacity: runningCycle ? 0.6 : 1 }}
       >
         {runningCycle ? 'Analyzing...' : 'Run Security Analysis'}
-      </button>
+      </motion.button>
     </dialog>
   );
 }
@@ -307,7 +307,7 @@ function PurpleTestingDrawer({
 
         <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
           <span style={{ fontSize: '0.78rem', color: '#475569' }}>Target Device (from live scan)</span>
-          <button
+          <motion.button {...BTN_MOTION}
             type="button"
             aria-expanded={devicePickerOpen}
             onClick={onTogglePicker}
@@ -321,7 +321,7 @@ function PurpleTestingDrawer({
               {selectedMac ? `Selected: ${selectedMac}` : `-- Select from live scan (${devices.length}) --`}
             </span>
             <span aria-hidden="true" style={{ fontSize: '0.7rem', color: '#475569' }}>{devicePickerOpen ? '▲' : '▼'}</span>
-          </button>
+          </motion.button>
           {devicePickerOpen && (
             <div
               role="listbox"
@@ -451,7 +451,12 @@ function HeaderBar({
       <div className="header-controls" style={{ display: 'flex', flexWrap: 'wrap', gap: '8px', alignItems: 'center' }}>
         <div className="header-status-row">
           <span role="status" aria-live="polite" style={{ background: '#f7f3eb', border: '1px solid #e5dfd3', padding: '7px 10px', borderRadius: '8px', fontSize: '0.78rem', display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
-            <span aria-hidden="true" style={{ width: 8, height: 8, borderRadius: '50%', background: live ? '#22c55e' : '#eab308' }} />
+            <motion.span
+              aria-hidden="true"
+              animate={{ scale: [1, 1.35, 1], opacity: [1, 0.55, 1] }}
+              transition={{ repeat: Infinity, duration: 1.8, ease: 'easeInOut' }}
+              style={{ width: 8, height: 8, borderRadius: '50%', background: live ? '#22c55e' : '#eab308', display: 'inline-block' }}
+            />
             {live ? 'Sensor Online' : 'Waiting for Sensor'}
           </span>
 
@@ -472,74 +477,95 @@ function HeaderBar({
 
         <div className="header-actions-grid">
 
-        <button
-          type="button"
-          aria-pressed={soundEnabled}
-          aria-label={soundEnabled ? 'Mute alert sounds' : 'Unmute alert sounds'}
-          onClick={onToggleSound}
-          style={{ background: '#e5dfd3', color: '#1e293b', border: '1px solid #d6cfc2', padding: '8px 12px', borderRadius: '8px', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '5px', fontSize: '0.8rem' }}
-        >
-          {soundEnabled ? <FontAwesomeIcon icon={faVolumeHigh} aria-hidden="true" /> : <FontAwesomeIcon icon={faVolumeXmark} aria-hidden="true" />}
-          {soundEnabled ? 'Alerts Sound On' : 'Muted'}
-        </button>
+          <motion.button {...BTN_MOTION}
+            type="button"
+            aria-pressed={soundEnabled}
+            aria-label={soundEnabled ? 'Mute alert sounds' : 'Unmute alert sounds'}
+            onClick={onToggleSound}
+            style={{ background: '#e5dfd3', color: '#1e293b', border: '1px solid #d6cfc2', padding: '8px 12px', borderRadius: '8px', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '5px', fontSize: '0.8rem' }}
+          >
+            {soundEnabled ? <FontAwesomeIcon icon={faVolumeHigh} aria-hidden="true" /> : <FontAwesomeIcon icon={faVolumeXmark} aria-hidden="true" />}
+            {soundEnabled ? 'Alerts Sound On' : 'Muted'}
+          </motion.button>
 
-        <button
-          type="button"
-          aria-expanded={purpleDrawerOpen}
-          aria-controls="purple-drawer"
-          onClick={onTogglePurple}
-          style={{ background: '#7c3aed', color: '#fff', border: 'none', padding: '8px 12px', borderRadius: '8px', cursor: 'pointer', fontWeight: 600, fontSize: '0.8rem' }}
-        >
-          Security Tests
-        </button>
+          <motion.button {...BTN_MOTION}
+            type="button"
+            aria-expanded={purpleDrawerOpen}
+            aria-controls="purple-drawer"
+            onClick={onTogglePurple}
+            style={{ background: '#7c3aed', color: '#fff', border: 'none', padding: '8px 12px', borderRadius: '8px', cursor: 'pointer', fontWeight: 600, fontSize: '0.8rem' }}
+          >
+            Security Tests
+          </motion.button>
 
-        <button
-          type="button"
-          aria-expanded={copilotOpen}
-          aria-controls="copilot-drawer"
-          onClick={onToggleCopilot}
-          style={{ background: '#1d4ed8', color: '#fff', border: 'none', padding: '8px 12px', borderRadius: '8px', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '6px', fontWeight: 600, fontSize: '0.8rem' }}
-        >
-          <FontAwesomeIcon icon={faRobot} aria-hidden="true" /> Security Assistant
-        </button>
+          <motion.button {...BTN_MOTION}
+            type="button"
+            aria-expanded={copilotOpen}
+            aria-controls="copilot-drawer"
+            onClick={onToggleCopilot}
+            style={{ background: '#1d4ed8', color: '#fff', border: 'none', padding: '8px 12px', borderRadius: '8px', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '6px', fontWeight: 600, fontSize: '0.8rem' }}
+          >
+            <FontAwesomeIcon icon={faRobot} aria-hidden="true" /> Security Assistant
+          </motion.button>
 
-        <button
-          type="button"
-          onClick={() => onDownload('/api/capture/pcap', 'wireless_x_live.pcap')}
-          style={{ background: '#0369a1', color: '#fff', border: 'none', padding: '8px 12px', borderRadius: '8px', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '5px', fontSize: '0.8rem', fontWeight: 600 }}
-        >
-          <FileDown size={14} aria-hidden="true" /> Wi-Fi PCAP
-        </button>
+          <motion.button {...BTN_MOTION}
+            type="button"
+            onClick={() => onDownload('/api/capture/pcap', 'wireless_x_live.pcap')}
+            style={{ background: '#0369a1', color: '#fff', border: 'none', padding: '8px 12px', borderRadius: '8px', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '5px', fontSize: '0.8rem', fontWeight: 600 }}
+          >
+            <FileDown size={14} aria-hidden="true" /> Wi-Fi PCAP
+          </motion.button>
 
-        <button
-          type="button"
-          onClick={() => onDownload('/api/capture/btsnoop', 'wireless_x_bt.btsnoop')}
-          style={{ background: '#0369a1', color: '#fff', border: 'none', padding: '8px 12px', borderRadius: '8px', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '5px', fontSize: '0.8rem', fontWeight: 600 }}
-        >
-          <FileDown size={14} aria-hidden="true" /> BT Capture
-        </button>
+          <motion.button {...BTN_MOTION}
+            type="button"
+            onClick={() => onDownload('/api/capture/btsnoop', 'wireless_x_bt.btsnoop')}
+            style={{ background: '#0369a1', color: '#fff', border: 'none', padding: '8px 12px', borderRadius: '8px', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '5px', fontSize: '0.8rem', fontWeight: 600 }}
+          >
+            <FileDown size={14} aria-hidden="true" /> BT Capture
+          </motion.button>
 
-        <button
-          type="button"
-          onClick={() => onDownload('/api/export/devices.csv', 'wireless_x_devices.csv')}
-          style={{ background: '#e5dfd3', color: '#1e293b', border: '1px solid #d6cfc2', padding: '8px 12px', borderRadius: '8px', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '5px', fontSize: '0.8rem', fontWeight: 600 }}
-        >
-          <FileDown size={14} aria-hidden="true" /> Export CSV
-        </button>
+          <motion.button {...BTN_MOTION}
+            type="button"
+            onClick={() => onDownload('/api/export/devices.csv', 'wireless_x_devices.csv')}
+            style={{ background: '#e5dfd3', color: '#1e293b', border: '1px solid #d6cfc2', padding: '8px 12px', borderRadius: '8px', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '5px', fontSize: '0.8rem', fontWeight: 600 }}
+          >
+            <FileDown size={14} aria-hidden="true" /> Export CSV
+          </motion.button>
 
-        <button
-          type="button"
-          className="header-btn-full-mobile"
-          onClick={() => onDownload('/api/report/pdf', 'WirelessX_Forensic_Report.pdf')}
-          style={{ background: '#0f766e', color: '#fff', border: 'none', padding: '8px 12px', borderRadius: '8px', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '5px', fontSize: '0.8rem', fontWeight: 600 }}
-        >
-          <FontAwesomeIcon icon={faFileArrowDown} aria-hidden="true" /> Export Report
-        </button>
+          <motion.button {...BTN_MOTION}
+            type="button"
+            className="header-btn-full-mobile"
+            onClick={() => onDownload('/api/report/pdf', 'WirelessX_Forensic_Report.pdf')}
+            style={{ background: '#0f766e', color: '#fff', border: 'none', padding: '8px 12px', borderRadius: '8px', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '5px', fontSize: '0.8rem', fontWeight: 600 }}
+          >
+            <FontAwesomeIcon icon={faFileArrowDown} aria-hidden="true" /> Export Report
+          </motion.button>
         </div>
       </div>
     </header>
   );
 }
+
+const CARD_MOTION = {
+  initial: { opacity: 0, y: 16, scale: 0.98 },
+  animate: { opacity: 1, y: 0, scale: 1 },
+  whileHover: { y: -4, scale: 1.02, boxShadow: '0 12px 28px rgba(15, 23, 42, 0.09)' },
+  whileTap: { scale: 0.97 },
+  transition: { type: 'spring' as const, stiffness: 360, damping: 22 },
+};
+
+const PANEL_MOTION = {
+  initial: { opacity: 0, y: 16 },
+  animate: { opacity: 1, y: 0 },
+  whileHover: { boxShadow: '0 10px 26px rgba(15, 23, 42, 0.07)' },
+  transition: { type: 'spring' as const, stiffness: 320, damping: 24 },
+};
+
+const BTN_MOTION = {
+  whileHover: { y: -2, scale: 1.04 },
+  whileTap: { scale: 0.93 },
+  transition: { type: 'spring' as const, stiffness: 450, damping: 20 },
+};
 
 export default function App() {
   const [data, setData] = useState<TelemetryState>(INITIAL_STATE);
@@ -851,561 +877,575 @@ export default function App() {
   const closeRadarCount = data.devices.filter((d) => Number.isFinite(d.distance) && d.distance < 2.0).length;
 
   return (
-    <motion.div
-      className="wsoc-container"
-      initial={{ opacity: 0, y: 6 }}
-      animate={{ opacity: 1, y: 0 }}
-      transition={{ duration: 0.28 }}
-    >
-      {/* HEADER */}
-      <HeaderBar
-        live={live}
-        hardware={data.hardware}
-        soundEnabled={soundEnabled}
-        purpleDrawerOpen={purpleDrawerOpen}
-        copilotOpen={copilotOpen}
-        onToggleSound={() => setSoundEnabled(!soundEnabled)}
-        onTogglePurple={() => {
-          setCopilotOpen(false);
-          setPurpleDrawerOpen(!purpleDrawerOpen);
-        }}
-        onToggleCopilot={() => {
-          setPurpleDrawerOpen(false);
-          setCopilotOpen(!copilotOpen);
-        }}
-        onDownload={(path, fallbackName) => { void downloadAuthenticatedFile(path, fallbackName); }}
-      />
+    <MotionConfig reducedMotion="user">
+      <motion.div
+        className="wsoc-container"
+        initial={{ opacity: 0, y: 6 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ duration: 0.28 }}
+      >
+        {/* HEADER */}
+        <HeaderBar
+          live={live}
+          hardware={data.hardware}
+          soundEnabled={soundEnabled}
+          purpleDrawerOpen={purpleDrawerOpen}
+          copilotOpen={copilotOpen}
+          onToggleSound={() => setSoundEnabled(!soundEnabled)}
+          onTogglePurple={() => {
+            setCopilotOpen(false);
+            setPurpleDrawerOpen(!purpleDrawerOpen);
+          }}
+          onToggleCopilot={() => {
+            setPurpleDrawerOpen(false);
+            setCopilotOpen(!copilotOpen);
+          }}
+          onDownload={(path, fallbackName) => { void downloadAuthenticatedFile(path, fallbackName); }}
+        />
 
-      <main>
-        {/* KPI STRIP */}
-        <div className="kpi-grid">
-          <div style={{ background: '#fffdf9', padding: '16px', borderRadius: '10px', border: '1px solid #e5dfd3' }}>
-            <div style={{ color: '#475569', fontSize: '0.8rem', display: 'flex', justifyContent: 'space-between' }}>
-              <span>Risk Score</span> <Activity size={16} color="#ef4444" aria-hidden="true" />
-            </div>
-            <div style={{ fontSize: '1.9rem', fontWeight: 700, color: data.riskScore > 60 ? '#ef4444' : '#22c55e', marginTop: '6px' }}>
-              {data.riskScore} / 100
-            </div>
-          </div>
-
-          <div style={{ background: '#fffdf9', padding: '16px', borderRadius: '10px', border: '1px solid #e5dfd3' }}>
-            <div style={{ color: '#475569', fontSize: '0.8rem', display: 'flex', justifyContent: 'space-between' }}>
-              <span>Bluetooth Devices</span> <Bluetooth size={16} color="#0284c7" aria-hidden="true" />
-            </div>
-            <div style={{ fontSize: '1.9rem', fontWeight: 700, marginTop: '6px' }}>
-              {data.devices.filter((d) => d.protocol === 'Bluetooth').length}
-            </div>
-          </div>
-
-          <div style={{ background: '#fffdf9', padding: '16px', borderRadius: '10px', border: '1px solid #e5dfd3' }}>
-            <div style={{ color: '#475569', fontSize: '0.8rem', display: 'flex', justifyContent: 'space-between' }}>
-              <span>Wi-Fi Devices &amp; APs</span> <Wifi size={16} color="#22c55e" aria-hidden="true" />
-            </div>
-            <div style={{ fontSize: '1.9rem', fontWeight: 700, marginTop: '6px' }}>
-              {wifiDeviceCount}
-            </div>
-            {data.analytics?.clusters && (
-              <div style={{ fontSize: '0.72rem', color: '#475569', marginTop: '4px' }}>
-                DBSCAN clusters: {data.analytics.clusters.estimated_physical_clusters} ({data.analytics.clusters.private_mac_count} private MACs)
+        <main>
+          {/* KPI STRIP */}
+          <div className="kpi-grid">
+            <motion.div {...CARD_MOTION} style={{ background: '#fffdf9', padding: '16px', borderRadius: '10px', border: '1px solid #e5dfd3' }}>
+              <div style={{ color: '#475569', fontSize: '0.8rem', display: 'flex', justifyContent: 'space-between' }}>
+                <span>Risk Score</span> <Activity size={16} color="#ef4444" aria-hidden="true" />
               </div>
-            )}
-          </div>
-
-          <div style={{ background: '#fffdf9', padding: '16px', borderRadius: '10px', border: '1px solid #e5dfd3' }}>
-            <div style={{ color: '#475569', fontSize: '0.8rem', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-              <span>Audit Log</span>
-              <button
-                type="button"
-                onClick={verifyLedger}
-                style={{ background: '#e5dfd3', color: '#0284c7', border: '1px solid #d6cfc2', borderRadius: '4px', padding: '5px 9px', fontSize: '0.72rem', cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: '4px' }}
-              >
-                <Lock size={12} aria-hidden="true" /> Verify
-              </button>
-            </div>
-            <div style={{ fontSize: '1.05rem', fontWeight: 600, color: '#22c55e', marginTop: '14px' }}>
-              {data.alerts.length} Verified {data.alerts.length === 1 ? 'Event' : 'Events'}
-            </div>
-            {ledgerStatus && (
-              <div role="status" aria-live="polite" style={{ fontSize: '0.72rem', color: ledgerStatus.ok ? '#15803d' : '#b91c1c', marginTop: '4px' }}>
-                {ledgerStatus.message}
+              <div style={{ fontSize: '1.9rem', fontWeight: 700, color: data.riskScore > 60 ? '#ef4444' : '#22c55e', marginTop: '6px' }}>
+                {data.riskScore} / 100
               </div>
-            )}
-          </div>
-        </div>
+            </motion.div>
 
-        {/* VISUALIZATION ROW */}
-        <div className="viz-grid">
-          {/* 2.4 & 5 GHz Spectrum Chart */}
-          <div style={{ background: '#fffdf9', padding: '16px', borderRadius: '10px', border: '1px solid #e5dfd3' }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '12px' }}>
-              <h2 style={{ margin: 0, fontSize: '0.95rem' }}>2.4 &amp; 5 GHz Channel Activity</h2>
-              {data.analytics?.activeChannel !== undefined && data.analytics.activeChannel > 0 && (
-                <span style={{ fontSize: '0.72rem', color: '#475569' }}>Sniffing Ch {data.analytics.activeChannel}</span>
+            <motion.div {...CARD_MOTION} style={{ background: '#fffdf9', padding: '16px', borderRadius: '10px', border: '1px solid #e5dfd3' }}>
+              <div style={{ color: '#475569', fontSize: '0.8rem', display: 'flex', justifyContent: 'space-between' }}>
+                <span>Bluetooth Devices</span> <Bluetooth size={16} color="#0284c7" aria-hidden="true" />
+              </div>
+              <div style={{ fontSize: '1.9rem', fontWeight: 700, marginTop: '6px' }}>
+                {data.devices.filter((d) => d.protocol === 'Bluetooth').length}
+              </div>
+            </motion.div>
+
+            <motion.div {...CARD_MOTION} style={{ background: '#fffdf9', padding: '16px', borderRadius: '10px', border: '1px solid #e5dfd3' }}>
+              <div style={{ color: '#475569', fontSize: '0.8rem', display: 'flex', justifyContent: 'space-between' }}>
+                <span>Wi-Fi Devices &amp; APs</span> <Wifi size={16} color="#22c55e" aria-hidden="true" />
+              </div>
+              <div style={{ fontSize: '1.9rem', fontWeight: 700, marginTop: '6px' }}>
+                {wifiDeviceCount}
+              </div>
+              {data.analytics?.clusters && (
+                <div style={{ fontSize: '0.72rem', color: '#475569', marginTop: '4px' }}>
+                  DBSCAN clusters: {data.analytics.clusters.estimated_physical_clusters} ({data.analytics.clusters.private_mac_count} private MACs)
+                </div>
               )}
-            </div>
-            <div style={{ width: '100%', height: 250 }} aria-label="2.4 and 5 GHz wireless channel activity chart">
-              <ResponsiveContainer width="100%" height="100%">
-                <AreaChart data={data.spectrum} accessibilityLayer>
-                  <CartesianGrid strokeDasharray="3 3" stroke="#e5dfd3" />
-                  <XAxis dataKey="channel" stroke="#475569" fontSize={11} interval="preserveStartEnd" minTickGap={14} />
-                  <YAxis width="auto" stroke="#475569" fontSize={11} />
-                  <Tooltip contentStyle={{ backgroundColor: '#fffdf9', borderColor: '#d6cfc2', color: '#1e293b', borderRadius: '8px' }} />
-                  <Legend />
-                  <Area type="monotone" dataKey="wifiCongestion" name="Wi-Fi Activity %" stroke="#a855f7" fill="#a855f7" fillOpacity={0.25} />
-                  <Area type="monotone" dataKey="btActivity" name="Bluetooth Activity %" stroke="#0284c7" fill="#0284c7" fillOpacity={0.25} />
-                </AreaChart>
-              </ResponsiveContainer>
-            </div>
-          </div>
+            </motion.div>
 
-          {/* Spatial RSSI Proximity Radar */}
-          <div style={{ background: '#fffdf9', padding: '16px', borderRadius: '10px', border: '1px solid #e5dfd3', display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
-            <h2 style={{ margin: '0 0 8px 0', fontSize: '0.95rem', width: '100%', display: 'flex', alignItems: 'center', gap: '6px' }}>
-              <Radar size={16} color="#0284c7" aria-hidden="true" /> Nearby Device Radar
-            </h2>
-            <svg
-              className="radar-svg"
-              width="240"
-              height="240"
-              viewBox="0 0 240 240"
-              role="img"
-              aria-label={`Nearby device radar showing ${data.devices.length} devices, ${closeRadarCount} within 2 meters`}
-            >
-              <circle cx="120" cy="120" r="100" fill="none" stroke="#e5dfd3" strokeWidth="1" />
-              <circle cx="120" cy="120" r="68" fill="none" stroke="#e5dfd3" strokeWidth="1" />
-              <circle cx="120" cy="120" r="36" fill="rgba(239, 68, 68, 0.08)" stroke="#ef4444" strokeDasharray="4 3" strokeWidth="1.2" />
-              <line x1="120" y1="15" x2="120" y2="225" stroke="#e5dfd3" strokeWidth="1" />
-              <line x1="15" y1="120" x2="225" y2="120" stroke="#e5dfd3" strokeWidth="1" />
-              <circle cx="120" cy="120" r="4" fill="#0284c7" />
-              {data.devices.map((dev) => {
-                const angle = hashMacAngle(dev.mac);
-                const dist = Number.isFinite(dev.distance) ? Math.max(0, dev.distance) : 0;
-                const radius = Math.min(dist * 18, 98);
-                const x = 120 + radius * Math.cos(angle);
-                const y = 120 + radius * Math.sin(angle);
-                const dotColor = getRadarDotColor(dev.trust, dist);
-                const labelText = `${sanitizeLabel(dev.name)} (${dev.mac}) ~${dist}m`;
-                return (
-                  <g key={`${dev.protocol}-${dev.mac}`}>
-                    <circle cx={x} cy={y} r="5.5" fill={dotColor} stroke="#faf7f2" strokeWidth="1.5" tabIndex={0} role="img" aria-label={labelText}>
-                      <title>{labelText}</title>
-                    </circle>
-                  </g>
-                );
-              })}
-            </svg>
-            <span style={{ fontSize: '0.75rem', color: '#475569' }}>Inner red circle: within 2 meters</span>
-            {data.analytics?.graph && (
-              <span style={{ fontSize: '0.72rem', color: '#475569', marginTop: '4px' }}>
-                Graph: {data.analytics.graph.nodes} nodes, {data.analytics.graph.edges} links
-              </span>
-            )}
-          </div>
-
-          {/* Security Alerts */}
-          <div style={{ background: '#fffdf9', padding: '16px', borderRadius: '10px', border: '1px solid #e5dfd3', display: 'flex', flexDirection: 'column' }}>
-            <h2 style={{ margin: '0 0 12px 0', fontSize: '0.95rem' }}>Security Alerts</h2>
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '10px', maxHeight: '250px', overflowY: 'auto', flex: 1 }}>
-              {data.alerts.length === 0 ? (
-                <div style={{ color: '#475569', fontSize: '0.82rem', padding: '12px 0' }}>
-                  No security alerts recorded yet.
-                </div>
-              ) : data.alerts.map((a) => (
-                <div
-                  key={a.id}
-                  style={{
-                    background: '#faf7f2',
-                    padding: '10px',
-                    borderRadius: '8px',
-                    borderLeft: `4px solid ${a.acknowledged ? '#d6cfc2' : sevColor(a.severity)}`,
-                  }}
+            <motion.div {...CARD_MOTION} style={{ background: '#fffdf9', padding: '16px', borderRadius: '10px', border: '1px solid #e5dfd3' }}>
+              <div style={{ color: '#475569', fontSize: '0.8rem', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                <span>Audit Log</span>
+                <motion.button {...BTN_MOTION}
+                  type="button"
+                  onClick={verifyLedger}
+                  style={{ background: '#e5dfd3', color: '#0284c7', border: '1px solid #d6cfc2', borderRadius: '4px', padding: '5px 9px', fontSize: '0.72rem', cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: '4px' }}
                 >
-                  <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.72rem' }}>
-                    <span style={{ color: sevColor(a.severity), fontWeight: 700 }}>
-                      {a.severity} • {a.mitre} {a.acknowledged ? '(Acknowledged)' : ''}
-                    </span>
-                    <span style={{ color: '#475569' }}>{a.timestamp}</span>
-                  </div>
-                  <div style={{ fontWeight: 600, fontSize: '0.85rem', margin: '3px 0' }}>{sanitizeLabel(a.title, 120)}</div>
-                  <div style={{ fontSize: '0.78rem', color: '#475569' }}>{sanitizeLabel(a.detail, 200)}</div>
-                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: '6px', gap: '6px', flexWrap: 'wrap' }}>
-                    <span style={{ fontSize: '0.68rem', fontFamily: 'monospace', color: '#475569' }}>SHA256: {a.hash}...</span>
-                    <div style={{ display: 'flex', gap: '6px' }}>
-                      {!a.acknowledged && (
-                        <button
-                          type="button"
-                          aria-label={`Acknowledge ${sanitizeLabel(a.title, 40)}`}
-                          onClick={() => ackAlert(a.id)}
-                          style={{ background: '#e5dfd3', color: '#15803d', border: 'none', borderRadius: '4px', padding: '6px 10px', fontSize: '0.72rem', cursor: 'pointer' }}
-                        >
-                          Acknowledge
-                        </button>
-                      )}
-                      <button
-                        type="button"
-                        aria-label={`Ask AI about ${sanitizeLabel(a.title, 40)}`}
-                        onClick={() => queryCopilot(`${a.title} (${a.mitre}): ${a.detail}`, 'Explain this threat and give mitigation steps.')}
-                        style={{ background: '#e5dfd3', color: '#0284c7', border: 'none', borderRadius: '4px', padding: '6px 10px', fontSize: '0.72rem', cursor: 'pointer' }}
-                      >
-                        Ask AI
-                      </button>
-                    </div>
-                  </div>
+                  <Lock size={12} aria-hidden="true" /> Verify
+                </motion.button>
+              </div>
+              <div style={{ fontSize: '1.05rem', fontWeight: 600, color: '#22c55e', marginTop: '14px' }}>
+                {data.alerts.length} Verified {data.alerts.length === 1 ? 'Event' : 'Events'}
+              </div>
+              {ledgerStatus && (
+                <div role="status" aria-live="polite" style={{ fontSize: '0.72rem', color: ledgerStatus.ok ? '#15803d' : '#b91c1c', marginTop: '4px' }}>
+                  {ledgerStatus.message}
                 </div>
-              ))}
-            </div>
-          </div>
-        </div>
-
-        {/* RESULT BANNER */}
-        {bannerMessage && (
-          <div role="status" aria-live="polite" style={{ background: '#f3e8ff', border: '1px solid #7c3aed', borderRadius: '10px', padding: '12px 16px', marginBottom: '20px', display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: '12px' }}>
-            <pre style={{ margin: 0, fontSize: '0.8rem', color: '#4c1d95', whiteSpace: 'pre-wrap', fontFamily: 'monospace', flex: 1, minWidth: 0 }}>
-              {bannerMessage}
-            </pre>
-            <button
-              type="button"
-              aria-label="Dismiss result"
-              onClick={() => setBannerMessage('')}
-              style={{ background: 'none', border: 'none', color: '#6d28d9', cursor: 'pointer', fontSize: '0.9rem', minWidth: 36, minHeight: 36 }}
-            >
-              <span aria-hidden="true">✕</span>
-            </button>
-          </div>
-        )}
-
-        {/* AI SECURITY REVIEW PANEL */}
-        <div style={{ background: '#fffdf9', padding: '16px', borderRadius: '10px', border: '1px solid #e5dfd3', marginBottom: '20px' }}>
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '12px', gap: '8px', flexWrap: 'nowrap' }}>
-            <h2 style={{ margin: 0, fontSize: '0.92rem', display: 'flex', alignItems: 'center', gap: '6px', whiteSpace: 'nowrap', minWidth: 0 }}>
-              <Bot size={16} color="#a855f7" aria-hidden="true" style={{ flexShrink: 0 }} />
-              <span style={{ overflow: 'hidden', textOverflow: 'ellipsis' }}>AI Security Review</span>
-            </h2>
-            <button
-              type="button"
-              onClick={runPurpleCycle}
-              disabled={runningCycle}
-              style={{
-                background: runningCycle ? '#4c1d95' : '#7c3aed',
-                color: '#f8fafc',
-                border: '1px solid #8b5cf6',
-                borderRadius: '8px',
-                padding: '6px 9px',
-                cursor: runningCycle ? 'not-allowed' : 'pointer',
-                fontWeight: 600,
-                fontSize: '0.73rem',
-                whiteSpace: 'nowrap',
-                flexShrink: 0,
-              }}
-            >
-              {runningCycle ? 'Analyzing...' : 'Run Security Analysis'}
-            </button>
+              )}
+            </motion.div>
           </div>
 
-          <div className="agents-grid">
-            <div style={{ background: '#faf7f2', padding: '14px', borderRadius: '8px', borderTop: '3px solid #ef4444' }}>
-              <div style={{ fontSize: '0.78rem', fontWeight: 700, color: '#ef4444', marginBottom: '6px' }}>Red Team Assessment</div>
-              <div style={{ fontSize: '0.8rem', color: '#334155', whiteSpace: 'pre-line', lineHeight: 1.45 }}>
-                {purpleCycle ? purpleCycle.red_plan : 'Run a security analysis to identify the highest-risk weakness on your authorized devices.'}
+          {/* VISUALIZATION ROW */}
+          <div className="viz-grid">
+            {/* 2.4 & 5 GHz Spectrum Chart */}
+            <motion.div {...PANEL_MOTION} style={{ background: '#fffdf9', padding: '16px', borderRadius: '10px', border: '1px solid #e5dfd3' }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '12px' }}>
+                <h2 style={{ margin: 0, fontSize: '0.95rem' }}>2.4 &amp; 5 GHz Channel Activity</h2>
+                {data.analytics?.activeChannel !== undefined && data.analytics.activeChannel > 0 && (
+                  <span style={{ fontSize: '0.72rem', color: '#475569' }}>Sniffing Ch {data.analytics.activeChannel}</span>
+                )}
               </div>
-            </div>
+              <div style={{ width: '100%', height: 250 }} aria-label="2.4 and 5 GHz wireless channel activity chart">
+                <ResponsiveContainer width="100%" height="100%">
+                  <AreaChart data={data.spectrum} accessibilityLayer>
+                    <CartesianGrid strokeDasharray="3 3" stroke="#e5dfd3" />
+                    <XAxis dataKey="channel" stroke="#475569" fontSize={11} interval="preserveStartEnd" minTickGap={14} />
+                    <YAxis width="auto" stroke="#475569" fontSize={11} />
+                    <Tooltip contentStyle={{ backgroundColor: '#fffdf9', borderColor: '#d6cfc2', color: '#1e293b', borderRadius: '8px' }} />
+                    <Legend />
+                    <Area type="monotone" dataKey="wifiCongestion" name="Wi-Fi Activity %" stroke="#a855f7" fill="#a855f7" fillOpacity={0.25} />
+                    <Area type="monotone" dataKey="btActivity" name="Bluetooth Activity %" stroke="#0284c7" fill="#0284c7" fillOpacity={0.25} />
+                  </AreaChart>
+                </ResponsiveContainer>
+              </div>
+            </motion.div>
 
-            <div style={{ background: '#faf7f2', padding: '14px', borderRadius: '8px', borderTop: '3px solid #0284c7' }}>
-              <div style={{ fontSize: '0.78rem', fontWeight: 700, color: '#0284c7', marginBottom: '6px' }}>Blue Team Recommendations</div>
-              <div style={{ fontSize: '0.8rem', color: '#334155', whiteSpace: 'pre-line', lineHeight: 1.45 }}>
-                {purpleCycle ? purpleCycle.blue_defense : 'Provides practical router and Linux hardening steps based on the current scan.'}
-              </div>
-            </div>
+            {/* Spatial RSSI Proximity Radar */}
+            <motion.div {...PANEL_MOTION} style={{ background: '#fffdf9', padding: '16px', borderRadius: '10px', border: '1px solid #e5dfd3', display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
+              <h2 style={{ margin: '0 0 8px 0', fontSize: '0.95rem', width: '100%', display: 'flex', alignItems: 'center', gap: '6px' }}>
+                <Radar size={16} color="#0284c7" aria-hidden="true" /> Nearby Device Radar
+              </h2>
+              <svg
+                className="radar-svg"
+                width="240"
+                height="240"
+                viewBox="0 0 240 240"
+                role="img"
+                aria-label={`Nearby device radar showing ${data.devices.length} devices, ${closeRadarCount} within 2 meters`}
+              >
+                <circle cx="120" cy="120" r="100" fill="none" stroke="#e5dfd3" strokeWidth="1" />
+                <circle cx="120" cy="120" r="68" fill="none" stroke="#e5dfd3" strokeWidth="1" />
+                <circle cx="120" cy="120" r="36" fill="rgba(239, 68, 68, 0.08)" stroke="#ef4444" strokeDasharray="4 3" strokeWidth="1.2" />
+                <line x1="120" y1="15" x2="120" y2="225" stroke="#e5dfd3" strokeWidth="1" />
+                <line x1="15" y1="120" x2="225" y2="120" stroke="#e5dfd3" strokeWidth="1" />
+                <circle cx="120" cy="120" r="4" fill="#0284c7" />
+                {data.devices.map((dev) => {
+                  const angle = hashMacAngle(dev.mac);
+                  const dist = Number.isFinite(dev.distance) ? Math.max(0, dev.distance) : 0;
+                  const radius = Math.min(dist * 18, 98);
+                  const x = 120 + radius * Math.cos(angle);
+                  const y = 120 + radius * Math.sin(angle);
+                  const dotColor = getRadarDotColor(dev.trust, dist);
+                  const labelText = `${sanitizeLabel(dev.name)} (${dev.mac}) ~${dist}m`;
+                  return (
+                    <g key={`${dev.protocol}-${dev.mac}`}>
+                      <circle cx={x} cy={y} r="5.5" fill={dotColor} stroke="#faf7f2" strokeWidth="1.5" tabIndex={0} role="img" aria-label={labelText}>
+                        <title>{labelText}</title>
+                      </circle>
+                    </g>
+                  );
+                })}
+              </svg>
+              <span style={{ fontSize: '0.75rem', color: '#475569' }}>Inner red circle: within 2 meters</span>
+              {data.analytics?.graph && (
+                <span style={{ fontSize: '0.72rem', color: '#475569', marginTop: '4px' }}>
+                  Graph: {data.analytics.graph.nodes} nodes, {data.analytics.graph.edges} links
+                </span>
+              )}
+            </motion.div>
 
-            <div style={{ background: '#faf7f2', padding: '14px', borderRadius: '8px', borderTop: '3px solid #a855f7' }}>
-              <div style={{ fontSize: '0.78rem', fontWeight: 700, color: '#a855f7', marginBottom: '6px' }}>
-                Overall Coverage {purpleCycle?.purple_report?.detection_coverage_pct != null ? `(${purpleCycle.purple_report.detection_coverage_pct}%)` : ''}
-              </div>
-              <div style={{ fontSize: '0.8rem', color: '#334155', whiteSpace: 'pre-line', lineHeight: 1.45 }}>
-                {purpleCycle?.purple_report?.hardening_command
-                  ? `Recommended Command:\n${purpleCycle.purple_report.hardening_command}`
-                  : 'Summarizes detection coverage and lists the top hardening command.'}
-              </div>
-            </div>
-          </div>
-        </div>
-
-        {/* DETECTED WIRELESS DEVICES TABLE */}
-        <div style={{ background: '#fffdf9', padding: '16px', borderRadius: '10px', border: '1px solid #e5dfd3' }}>
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '12px', flexWrap: 'wrap', gap: '10px' }}>
-            <h2 style={{ margin: 0, fontSize: '1rem' }}>Detected Wireless Devices</h2>
-            <div className="devices-toolbar">
-              <input
-                type="search"
-                aria-label="Search devices by MAC, SSID, or vendor"
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder="Search MAC, SSID, or vendor..."
-                className="devices-search"
-              />
-              <fieldset className="devices-filters" aria-label="Filter devices" style={{ border: 'none', padding: 0, margin: 0 }}>
-                {(['ALL', 'WIFI', 'BT', 'UNKNOWN', 'BLOCKED'] as const).map((f) => (
-                  <button
-                    key={f}
-                    type="button"
-                    aria-pressed={deviceFilter === f}
-                    onClick={() => setDeviceFilter(f)}
+            {/* Security Alerts */}
+            <motion.div {...PANEL_MOTION} style={{ background: '#fffdf9', padding: '16px', borderRadius: '10px', border: '1px solid #e5dfd3', display: 'flex', flexDirection: 'column' }}>
+              <h2 style={{ margin: '0 0 12px 0', fontSize: '0.95rem' }}>Security Alerts</h2>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '10px', maxHeight: '250px', overflowY: 'auto', flex: 1 }}>
+                {data.alerts.length === 0 ? (
+                  <div style={{ color: '#475569', fontSize: '0.82rem', padding: '12px 0' }}>
+                    No security alerts recorded yet.
+                  </div>
+                ) : data.alerts.map((a) => (
+                  <div
+                    key={a.id}
                     style={{
-                      background: deviceFilter === f ? '#2563eb' : '#e5dfd3',
-                      color: deviceFilter === f ? '#ffffff' : '#1e293b',
-                      border: '1px solid #d6cfc2',
-                      borderRadius: '6px',
-                      padding: '5px 8px',
-                      cursor: 'pointer',
-                      fontSize: '0.73rem',
-                      fontWeight: deviceFilter === f ? 600 : 400,
-                      whiteSpace: 'nowrap',
+                      background: '#faf7f2',
+                      padding: '10px',
+                      borderRadius: '8px',
+                      borderLeft: `4px solid ${a.acknowledged ? '#d6cfc2' : sevColor(a.severity)}`,
                     }}
                   >
-                    {FILTER_LABELS[f]}
-                  </button>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.72rem' }}>
+                      <span style={{ color: sevColor(a.severity), fontWeight: 700 }}>
+                        {a.severity} • {a.mitre} {a.acknowledged ? '(Acknowledged)' : ''}
+                      </span>
+                      <span style={{ color: '#475569' }}>{a.timestamp}</span>
+                    </div>
+                    <div style={{ fontWeight: 600, fontSize: '0.85rem', margin: '3px 0' }}>{sanitizeLabel(a.title, 120)}</div>
+                    <div style={{ fontSize: '0.78rem', color: '#475569' }}>{sanitizeLabel(a.detail, 200)}</div>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: '6px', gap: '6px', flexWrap: 'wrap' }}>
+                      <span style={{ fontSize: '0.68rem', fontFamily: 'monospace', color: '#475569' }}>SHA256: {a.hash}...</span>
+                      <div style={{ display: 'flex', gap: '6px' }}>
+                        {!a.acknowledged && (
+                          <button
+                            type="button"
+                            aria-label={`Acknowledge ${sanitizeLabel(a.title, 40)}`}
+                            onClick={() => ackAlert(a.id)}
+                            style={{ background: '#e5dfd3', color: '#15803d', border: 'none', borderRadius: '4px', padding: '6px 10px', fontSize: '0.72rem', cursor: 'pointer' }}
+                          >
+                            Acknowledge
+                          </button>
+                        )}
+                        <button
+                          type="button"
+                          aria-label={`Ask AI about ${sanitizeLabel(a.title, 40)}`}
+                          onClick={() => queryCopilot(`${a.title} (${a.mitre}): ${a.detail}`, 'Explain this threat and give mitigation steps.')}
+                          style={{ background: '#e5dfd3', color: '#0284c7', border: 'none', borderRadius: '4px', padding: '6px 10px', fontSize: '0.72rem', cursor: 'pointer' }}
+                        >
+                          Ask AI
+                        </button>
+                      </div>
+                    </div>
+                  </div>
                 ))}
-              </fieldset>
-            </div>
+              </div>
+            </motion.div>
           </div>
 
-          <div className="devices-desktop-table" style={{ overflowX: 'auto' }}>
-            <table aria-label="Detected wireless devices" style={{ width: '100%', borderCollapse: 'collapse', fontSize: '0.84rem' }}>
-              <thead>
-                <tr style={{ borderBottom: '1px solid #e5dfd3', color: '#475569', textAlign: 'left' }}>
-                  <th scope="col" style={{ padding: '10px 8px' }}>Protocol</th>
-                  <th scope="col" style={{ padding: '10px 8px' }}>MAC Address &amp; Manufacturer</th>
-                  <th scope="col" style={{ padding: '10px 8px' }}>Network / Device Name</th>
-                  <th scope="col" style={{ padding: '10px 8px' }}>Signal</th>
-                  <th scope="col" style={{ padding: '10px 8px' }}>Est. Distance</th>
-                  <th scope="col" style={{ padding: '10px 8px' }}>Status</th>
-                  <th scope="col" style={{ padding: '10px 8px' }}>Actions</th>
-                </tr>
-              </thead>
-              <tbody>
+          {/* RESULT BANNER */}
+          <AnimatePresence>
+            {bannerMessage && (
+              <motion.div
+                role="status"
+                aria-live="polite"
+                initial={{ opacity: 0, y: -12, scale: 0.98 }}
+                animate={{ opacity: 1, y: 0, scale: 1 }}
+                exit={{ opacity: 0, y: -12, scale: 0.98 }}
+                transition={{ type: 'spring', stiffness: 380, damping: 26 }}
+                style={{ background: '#f3e8ff', border: '1px solid #7c3aed', borderRadius: '10px', padding: '12px 16px', marginBottom: '20px', display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: '12px' }}
+              >
+                <pre style={{ margin: 0, fontSize: '0.8rem', color: '#4c1d95', whiteSpace: 'pre-wrap', fontFamily: 'monospace', flex: 1, minWidth: 0 }}>
+                  {bannerMessage}
+                </pre>
+                <button
+                  type="button"
+                  aria-label="Dismiss result"
+                  onClick={() => setBannerMessage('')}
+                  style={{ background: 'none', border: 'none', color: '#6d28d9', cursor: 'pointer', fontSize: '0.9rem', minWidth: 36, minHeight: 36 }}
+                >
+                  <span aria-hidden="true">✕</span>
+                </button>
+              </motion.div>
+            )}
+          </AnimatePresence>
+
+          {/* AI SECURITY REVIEW PANEL */}
+          <motion.div {...PANEL_MOTION} style={{ background: '#fffdf9', padding: '16px', borderRadius: '10px', border: '1px solid #e5dfd3', marginBottom: '20px' }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '12px', gap: '8px', flexWrap: 'nowrap' }}>
+              <h2 style={{ margin: 0, fontSize: '0.92rem', display: 'flex', alignItems: 'center', gap: '6px', whiteSpace: 'nowrap', minWidth: 0 }}>
+                <Bot size={16} color="#a855f7" aria-hidden="true" style={{ flexShrink: 0 }} />
+                <span style={{ overflow: 'hidden', textOverflow: 'ellipsis' }}>AI Security Review</span>
+              </h2>
+              <motion.button {...BTN_MOTION}
+                type="button"
+                onClick={runPurpleCycle}
+                disabled={runningCycle}
+                style={{
+                  background: runningCycle ? '#4c1d95' : '#7c3aed',
+                  color: '#f8fafc',
+                  border: '1px solid #8b5cf6',
+                  borderRadius: '8px',
+                  padding: '6px 9px',
+                  cursor: runningCycle ? 'not-allowed' : 'pointer',
+                  fontWeight: 600,
+                  fontSize: '0.73rem',
+                  whiteSpace: 'nowrap',
+                  flexShrink: 0,
+                }}
+              >
+                {runningCycle ? 'Analyzing...' : 'Run Security Analysis'}
+              </motion.button>
+            </div>
+
+            <div className="agents-grid">
+              <div style={{ background: '#faf7f2', padding: '14px', borderRadius: '8px', borderTop: '3px solid #ef4444' }}>
+                <div style={{ fontSize: '0.78rem', fontWeight: 700, color: '#ef4444', marginBottom: '6px' }}>Red Team Assessment</div>
+                <div style={{ fontSize: '0.8rem', color: '#334155', whiteSpace: 'pre-line', lineHeight: 1.45 }}>
+                  {purpleCycle ? purpleCycle.red_plan : 'Run a security analysis to identify the highest-risk weakness on your authorized devices.'}
+                </div>
+              </div>
+
+              <div style={{ background: '#faf7f2', padding: '14px', borderRadius: '8px', borderTop: '3px solid #0284c7' }}>
+                <div style={{ fontSize: '0.78rem', fontWeight: 700, color: '#0284c7', marginBottom: '6px' }}>Blue Team Recommendations</div>
+                <div style={{ fontSize: '0.8rem', color: '#334155', whiteSpace: 'pre-line', lineHeight: 1.45 }}>
+                  {purpleCycle ? purpleCycle.blue_defense : 'Provides practical router and Linux hardening steps based on the current scan.'}
+                </div>
+              </div>
+
+              <div style={{ background: '#faf7f2', padding: '14px', borderRadius: '8px', borderTop: '3px solid #a855f7' }}>
+                <div style={{ fontSize: '0.78rem', fontWeight: 700, color: '#a855f7', marginBottom: '6px' }}>
+                  Overall Coverage {purpleCycle?.purple_report?.detection_coverage_pct != null ? `(${purpleCycle.purple_report.detection_coverage_pct}%)` : ''}
+                </div>
+                <div style={{ fontSize: '0.8rem', color: '#334155', whiteSpace: 'pre-line', lineHeight: 1.45 }}>
+                  {purpleCycle?.purple_report?.hardening_command
+                    ? `Recommended Command:\n${purpleCycle.purple_report.hardening_command}`
+                    : 'Summarizes detection coverage and lists the top hardening command.'}
+                </div>
+              </div>
+            </div>
+          </motion.div>
+
+          {/* DETECTED WIRELESS DEVICES TABLE */}
+          <motion.div {...PANEL_MOTION} style={{ background: '#fffdf9', padding: '16px', borderRadius: '10px', border: '1px solid #e5dfd3' }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '12px', flexWrap: 'wrap', gap: '10px' }}>
+              <h2 style={{ margin: 0, fontSize: '1rem' }}>Detected Wireless Devices</h2>
+              <div className="devices-toolbar">
+                <input
+                  type="search"
+                  aria-label="Search devices by MAC, SSID, or vendor"
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                  placeholder="Search MAC, SSID, or vendor..."
+                  className="devices-search"
+                />
+                <fieldset className="devices-filters" aria-label="Filter devices" style={{ border: 'none', padding: 0, margin: 0 }}>
+                  {(['ALL', 'WIFI', 'BT', 'UNKNOWN', 'BLOCKED'] as const).map((f) => (
+                    <motion.button
+                      key={f}
+                      type="button"
+                      {...BTN_MOTION}
+                      onPointerDown={(e) => e.stopPropagation()}
+                      aria-pressed={deviceFilter === f}
+                      onClick={() => setDeviceFilter(f)}
+                      style={{
+                        background: deviceFilter === f ? '#2563eb' : '#e5dfd3',
+                        color: deviceFilter === f ? '#ffffff' : '#1e293b',
+                        border: '1px solid #d6cfc2',
+                        borderRadius: '6px',
+                        padding: '5px 8px',
+                        cursor: 'pointer',
+                        fontSize: '0.73rem',
+                        fontWeight: 600,
+                        whiteSpace: 'nowrap',
+                      }}
+                    >
+                      {FILTER_LABELS[f]}
+                    </motion.button>
+                  ))}
+                </fieldset>
+              </div>
+            </div>
+
+              <div className="devices-desktop-table" style={{ overflowX: 'auto' }}>
+                <table aria-label="Detected wireless devices" style={{ width: '100%', borderCollapse: 'collapse', fontSize: '0.84rem' }}>
+                  <thead>
+                    <tr style={{ borderBottom: '1px solid #e5dfd3', color: '#475569', textAlign: 'left' }}>
+                      <th scope="col" style={{ padding: '10px 8px' }}>Protocol</th>
+                      <th scope="col" style={{ padding: '10px 8px' }}>MAC Address &amp; Manufacturer</th>
+                      <th scope="col" style={{ padding: '10px 8px' }}>Network / Device Name</th>
+                      <th scope="col" style={{ padding: '10px 8px' }}>Signal</th>
+                      <th scope="col" style={{ padding: '10px 8px' }}>Est. Distance</th>
+                      <th scope="col" style={{ padding: '10px 8px' }}>Status</th>
+                      <th scope="col" style={{ padding: '10px 8px' }}>Actions</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {filteredDevices.map((dev) => {
+                      const cleanName = sanitizeLabel(dev.name);
+                      return (
+                        <tr key={`${dev.protocol}-${dev.mac}`} style={{ borderBottom: '1px solid #e5dfd3' }}>
+                          <td style={{ padding: '10px 8px' }}>
+                            <span style={{ display: 'inline-flex', alignItems: 'center', gap: '5px', color: dev.protocol === 'Bluetooth' ? '#0284c7' : '#22c55e' }}>
+                              {dev.protocol === 'Bluetooth' ? <Bluetooth size={14} aria-hidden="true" /> : <Wifi size={14} aria-hidden="true" />}
+                              {dev.protocol}
+                            </span>
+                          </td>
+                          <td style={{ padding: '10px 8px' }}>
+                            <div style={{ fontFamily: 'monospace', fontWeight: 600 }}>{dev.mac}</div>
+                            <div style={{ fontSize: '0.74rem', color: '#475569' }}>{sanitizeLabel(dev.vendor || 'Unknown Vendor')}</div>
+                          </td>
+                          <td style={{ padding: '10px 8px' }}>
+                            <div>{cleanName} {dev.channel ? `(Ch ${dev.channel})` : ''}</div>
+                            {dev.security && (
+                              <div style={{ fontSize: '0.74rem', color: '#475569' }}>{sanitizeLabel(dev.security)}</div>
+                            )}
+                          </td>
+                          <td style={{ padding: '10px 8px' }}>
+                            <div>{dev.rssi} dBm</div>
+                            {dev.trend && (
+                              <div style={{ fontSize: '0.7rem', color: getTrendColor(dev.trend) }}>
+                                {dev.trend}
+                              </div>
+                            )}
+                          </td>
+                          <td style={{ padding: '10px 8px' }}>~{dev.distance} m</td>
+                          <td style={{ padding: '10px 8px' }}>
+                            <span style={{ color: trustColor(dev.trust), fontWeight: 700, fontSize: '0.78rem' }}>
+                              {dev.trust}
+                            </span>
+                          </td>
+                          <td style={{ padding: '10px 8px' }}>
+                            <div style={{ display: 'flex', gap: '6px' }}>
+                              <motion.button {...BTN_MOTION}
+                                type="button"
+                                aria-pressed={dev.trust === 'TRUSTED'}
+                                aria-label={`Mark ${cleanName || dev.mac} trusted`}
+                                onClick={() => updateTrust(dev.mac, 'TRUSTED')}
+                                title="Mark Trusted"
+                                style={{ background: '#14532d', color: '#15803d', border: '1px solid #22c55e', borderRadius: '5px', padding: '6px 10px', cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: '4px', fontSize: '0.74rem' }}
+                              >
+                                <Check size={13} aria-hidden="true" /> Trust
+                              </motion.button>
+                              <motion.button {...BTN_MOTION}
+                                type="button"
+                                aria-pressed={dev.trust === 'BLOCKED'}
+                                aria-label={`Block ${cleanName || dev.mac}`}
+                                onClick={() => updateTrust(dev.mac, 'BLOCKED')}
+                                title="Block Device"
+                                style={{ background: '#991b1b', color: '#fca5a5', border: '1px solid #ef4444', borderRadius: '5px', padding: '6px 10px', cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: '4px', fontSize: '0.74rem' }}
+                              >
+                                <Ban size={13} aria-hidden="true" /> Block
+                              </motion.button>
+                              {dev.protocol !== 'Bluetooth' ? (
+                                <button
+                                  type="button"
+                                  disabled={runningTest}
+                                  aria-label={`Check PMF for ${cleanName || dev.mac}`}
+                                  onClick={() => runPurpleTeamTest(dev, 'PMF_RESILIENCE')}
+                                  style={{ background: '#7c3aed', color: '#fff', border: 'none', borderRadius: '5px', padding: '6px 10px', cursor: runningTest ? 'not-allowed' : 'pointer', fontSize: '0.74rem', opacity: runningTest ? 0.6 : 1 }}
+                                >
+                                  Check PMF
+                                </button>
+                              ) : (
+                                <button
+                                  type="button"
+                                  disabled={runningTest}
+                                  aria-label={`Check Services for ${cleanName || dev.mac}`}
+                                  onClick={() => runPurpleTeamTest(dev, 'BT_SDP_SURFACE')}
+                                  style={{ background: '#7c3aed', color: '#fff', border: 'none', borderRadius: '5px', padding: '6px 10px', cursor: runningTest ? 'not-allowed' : 'pointer', fontSize: '0.74rem', opacity: runningTest ? 0.6 : 1 }}
+                                >
+                                  Check Services
+                                </button>
+                              )}
+                            </div>
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+              <div className="devices-mobile-cards">
                 {filteredDevices.map((dev) => {
                   const cleanName = sanitizeLabel(dev.name);
                   return (
-                    <tr key={`${dev.protocol}-${dev.mac}`} style={{ borderBottom: '1px solid #e5dfd3' }}>
-                      <td style={{ padding: '10px 8px' }}>
-                        <span style={{ display: 'inline-flex', alignItems: 'center', gap: '5px', color: dev.protocol === 'Bluetooth' ? '#0284c7' : '#22c55e' }}>
+                    <div key={`m-${dev.protocol}-${dev.mac}`} style={{ background: '#faf7f2', border: '1px solid #e5dfd3', borderRadius: '8px', padding: '12px', display: 'flex', flexDirection: 'column', gap: '8px' }}>
+                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px' }}>
+                        <span style={{ display: 'inline-flex', alignItems: 'center', gap: '5px', fontSize: '0.8rem', fontWeight: 600, color: dev.protocol === 'Bluetooth' ? '#0284c7' : '#22c55e' }}>
                           {dev.protocol === 'Bluetooth' ? <Bluetooth size={14} aria-hidden="true" /> : <Wifi size={14} aria-hidden="true" />}
                           {dev.protocol}
                         </span>
-                      </td>
-                      <td style={{ padding: '10px 8px' }}>
-                        <div style={{ fontFamily: 'monospace', fontWeight: 600 }}>{dev.mac}</div>
-                        <div style={{ fontSize: '0.74rem', color: '#475569' }}>{sanitizeLabel(dev.vendor || 'Unknown Vendor')}</div>
-                      </td>
-                      <td style={{ padding: '10px 8px' }}>
-                        <div>{cleanName} {dev.channel ? `(Ch ${dev.channel})` : ''}</div>
-                        {dev.security && (
-                          <div style={{ fontSize: '0.74rem', color: '#475569' }}>{sanitizeLabel(dev.security)}</div>
-                        )}
-                      </td>
-                      <td style={{ padding: '10px 8px' }}>
-                        <div>{dev.rssi} dBm</div>
-                        {dev.trend && (
-                          <div style={{ fontSize: '0.7rem', color: getTrendColor(dev.trend) }}>
-                            {dev.trend}
-                          </div>
-                        )}
-                      </td>
-                      <td style={{ padding: '10px 8px' }}>~{dev.distance} m</td>
-                      <td style={{ padding: '10px 8px' }}>
-                        <span style={{ color: trustColor(dev.trust), fontWeight: 700, fontSize: '0.78rem' }}>
-                          {dev.trust}
-                        </span>
-                      </td>
-                      <td style={{ padding: '10px 8px' }}>
-                        <div style={{ display: 'flex', gap: '6px' }}>
-                          <button
-                            type="button"
-                            aria-pressed={dev.trust === 'TRUSTED'}
-                            aria-label={`Mark ${cleanName || dev.mac} trusted`}
-                            onClick={() => updateTrust(dev.mac, 'TRUSTED')}
-                            title="Mark Trusted"
-                            style={{ background: '#14532d', color: '#15803d', border: '1px solid #22c55e', borderRadius: '5px', padding: '6px 10px', cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: '4px', fontSize: '0.74rem' }}
-                          >
-                            <Check size={13} aria-hidden="true" /> Trust
-                          </button>
-                          <button
-                            type="button"
-                            aria-pressed={dev.trust === 'BLOCKED'}
-                            aria-label={`Block ${cleanName || dev.mac}`}
-                            onClick={() => updateTrust(dev.mac, 'BLOCKED')}
-                            title="Block Device"
-                            style={{ background: '#991b1b', color: '#fca5a5', border: '1px solid #ef4444', borderRadius: '5px', padding: '6px 10px', cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: '4px', fontSize: '0.74rem' }}
-                          >
-                            <Ban size={13} aria-hidden="true" /> Block
-                          </button>
-                          {dev.protocol !== 'Bluetooth' ? (
-                            <button
-                              type="button"
-                              disabled={runningTest}
-                              aria-label={`Check PMF for ${cleanName || dev.mac}`}
-                              onClick={() => runPurpleTeamTest(dev, 'PMF_RESILIENCE')}
-                              style={{ background: '#7c3aed', color: '#fff', border: 'none', borderRadius: '5px', padding: '6px 10px', cursor: runningTest ? 'not-allowed' : 'pointer', fontSize: '0.74rem', opacity: runningTest ? 0.6 : 1 }}
-                            >
-                              Check PMF
-                            </button>
-                          ) : (
-                            <button
-                              type="button"
-                              disabled={runningTest}
-                              aria-label={`Check Services for ${cleanName || dev.mac}`}
-                              onClick={() => runPurpleTeamTest(dev, 'BT_SDP_SURFACE')}
-                              style={{ background: '#7c3aed', color: '#fff', border: 'none', borderRadius: '5px', padding: '6px 10px', cursor: runningTest ? 'not-allowed' : 'pointer', fontSize: '0.74rem', opacity: runningTest ? 0.6 : 1 }}
-                            >
-                              Check Services
-                            </button>
-                          )}
+                        <span style={{ color: trustColor(dev.trust), fontWeight: 700, fontSize: '0.75rem' }}>{dev.trust}</span>
+                      </div>
+                      <div>
+                        <div style={{ fontWeight: 600, fontSize: '0.88rem' }}>{cleanName} {dev.channel ? `(Ch ${dev.channel})` : ''}</div>
+                        <div style={{ fontFamily: 'monospace', fontSize: '0.76rem', color: '#334155' }}>{dev.mac}</div>
+                        <div style={{ fontSize: '0.73rem', color: '#475569' }}>
+                          {sanitizeLabel(dev.vendor || 'Unknown Vendor')}{dev.security ? ` • ${sanitizeLabel(dev.security)}` : ''}
                         </div>
-                      </td>
-                    </tr>
+                      </div>
+                      <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.76rem', color: '#475569' }}>
+                        <span>{dev.rssi} dBm ({dev.trend || 'Stable'})</span>
+                        <span>~{dev.distance} m</span>
+                      </div>
+                      <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap' }}>
+                        <motion.button {...BTN_MOTION}
+                          type="button"
+                          aria-pressed={dev.trust === 'TRUSTED'}
+                          aria-label={`Mark ${cleanName || dev.mac} trusted`}
+                          onClick={() => updateTrust(dev.mac, 'TRUSTED')}
+                          style={{ background: '#14532d', color: '#15803d', border: '1px solid #22c55e', borderRadius: '5px', padding: '6px 10px', cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: '4px', fontSize: '0.74rem' }}
+                        >
+                          <Check size={13} aria-hidden="true" /> Trust
+                        </motion.button>
+                        <motion.button {...BTN_MOTION}
+                          type="button"
+                          aria-pressed={dev.trust === 'BLOCKED'}
+                          aria-label={`Block ${cleanName || dev.mac}`}
+                          onClick={() => updateTrust(dev.mac, 'BLOCKED')}
+                          style={{ background: '#991b1b', color: '#fca5a5', border: '1px solid #ef4444', borderRadius: '5px', padding: '6px 10px', cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: '4px', fontSize: '0.74rem' }}
+                        >
+                          <Ban size={13} aria-hidden="true" /> Block
+                        </motion.button>
+                        <button
+                          type="button"
+                          disabled={runningTest}
+                          onClick={() => runPurpleTeamTest(dev, dev.protocol !== 'Bluetooth' ? 'PMF_RESILIENCE' : 'BT_SDP_SURFACE')}
+                          style={{ background: '#7c3aed', color: '#fff', border: 'none', borderRadius: '5px', padding: '6px 10px', cursor: runningTest ? 'not-allowed' : 'pointer', fontSize: '0.74rem' }}
+                        >
+                          {dev.protocol !== 'Bluetooth' ? 'Check PMF' : 'Check Services'}
+                        </button>
+                      </div>
+                    </div>
                   );
                 })}
-              </tbody>
-            </table>
-          </div>
-          <div className="devices-mobile-cards">
-            {filteredDevices.map((dev) => {
-              const cleanName = sanitizeLabel(dev.name);
-              return (
-                <div key={`m-${dev.protocol}-${dev.mac}`} style={{ background: '#faf7f2', border: '1px solid #e5dfd3', borderRadius: '8px', padding: '12px', display: 'flex', flexDirection: 'column', gap: '8px' }}>
-                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px' }}>
-                    <span style={{ display: 'inline-flex', alignItems: 'center', gap: '5px', fontSize: '0.8rem', fontWeight: 600, color: dev.protocol === 'Bluetooth' ? '#0284c7' : '#22c55e' }}>
-                      {dev.protocol === 'Bluetooth' ? <Bluetooth size={14} aria-hidden="true" /> : <Wifi size={14} aria-hidden="true" />}
-                      {dev.protocol}
-                    </span>
-                    <span style={{ color: trustColor(dev.trust), fontWeight: 700, fontSize: '0.75rem' }}>{dev.trust}</span>
-                  </div>
-                  <div>
-                    <div style={{ fontWeight: 600, fontSize: '0.88rem' }}>{cleanName} {dev.channel ? `(Ch ${dev.channel})` : ''}</div>
-                    <div style={{ fontFamily: 'monospace', fontSize: '0.76rem', color: '#334155' }}>{dev.mac}</div>
-                    <div style={{ fontSize: '0.73rem', color: '#475569' }}>
-                      {sanitizeLabel(dev.vendor || 'Unknown Vendor')}{dev.security ? ` • ${sanitizeLabel(dev.security)}` : ''}
-                    </div>
-                  </div>
-                  <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.76rem', color: '#475569' }}>
-                    <span>{dev.rssi} dBm ({dev.trend || 'Stable'})</span>
-                    <span>~{dev.distance} m</span>
-                  </div>
-                  <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap' }}>
-                    <button
-                      type="button"
-                      aria-pressed={dev.trust === 'TRUSTED'}
-                      aria-label={`Mark ${cleanName || dev.mac} trusted`}
-                      onClick={() => updateTrust(dev.mac, 'TRUSTED')}
-                      style={{ background: '#14532d', color: '#15803d', border: '1px solid #22c55e', borderRadius: '5px', padding: '6px 10px', cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: '4px', fontSize: '0.74rem' }}
-                    >
-                      <Check size={13} aria-hidden="true" /> Trust
-                    </button>
-                    <button
-                      type="button"
-                      aria-pressed={dev.trust === 'BLOCKED'}
-                      aria-label={`Block ${cleanName || dev.mac}`}
-                      onClick={() => updateTrust(dev.mac, 'BLOCKED')}
-                      style={{ background: '#991b1b', color: '#fca5a5', border: '1px solid #ef4444', borderRadius: '5px', padding: '6px 10px', cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: '4px', fontSize: '0.74rem' }}
-                    >
-                      <Ban size={13} aria-hidden="true" /> Block
-                    </button>
-                    <button
-                      type="button"
-                      disabled={runningTest}
-                      onClick={() => runPurpleTeamTest(dev, dev.protocol !== 'Bluetooth' ? 'PMF_RESILIENCE' : 'BT_SDP_SURFACE')}
-                      style={{ background: '#7c3aed', color: '#fff', border: 'none', borderRadius: '5px', padding: '6px 10px', cursor: runningTest ? 'not-allowed' : 'pointer', fontSize: '0.74rem' }}
-                    >
-                      {dev.protocol !== 'Bluetooth' ? 'Check PMF' : 'Check Services'}
-                    </button>
-                  </div>
+              </div>
+              {filteredDevices.length === 0 && (
+                <div style={{ padding: '16px 8px', color: '#475569', textAlign: 'center', fontSize: '0.84rem' }}>
+                  {data.devices.length === 0
+                    ? 'Scanning for nearby Wi-Fi networks and Bluetooth devices...'
+                    : 'No devices match the current filter.'}
                 </div>
-              );
-            })}
-          </div>
-          {filteredDevices.length === 0 && (
-            <div style={{ padding: '16px 8px', color: '#475569', textAlign: 'center', fontSize: '0.84rem' }}>
-              {data.devices.length === 0
-                ? 'Scanning for nearby Wi-Fi networks and Bluetooth devices...'
-                : 'No devices match the current filter.'}
-            </div>
-          )}
-        </div>
-      </main>
+              )}
+          </motion.div>
+        </main>
 
-      {/* SECURITY ASSISTANT DRAWER */}
-      {copilotOpen && (
-        <CopilotDrawer
-          closeRef={copilotCloseRef}
-          loadingAi={loadingAi}
-          copilotReply={copilotReply}
-          copilotPrompt={copilotPrompt}
-          runningCycle={runningCycle}
-          onClose={() => setCopilotOpen(false)}
-          onPromptChange={setCopilotPrompt}
-          onSubmitQuestion={(q) => {
-            setCopilotPrompt('');
-            void queryCopilot('Current live Wi-Fi & Bluetooth scan state', q);
-          }}
-          onRunCycle={() => { void runPurpleCycle(); }}
-        />
-      )}
+        {/* SECURITY ASSISTANT DRAWER */}
+        {copilotOpen && (
+          <CopilotDrawer
+            closeRef={copilotCloseRef}
+            loadingAi={loadingAi}
+            copilotReply={copilotReply}
+            copilotPrompt={copilotPrompt}
+            runningCycle={runningCycle}
+            onClose={() => setCopilotOpen(false)}
+            onPromptChange={setCopilotPrompt}
+            onSubmitQuestion={(q) => {
+              setCopilotPrompt('');
+              void queryCopilot('Current live Wi-Fi & Bluetooth scan state', q);
+            }}
+            onRunCycle={() => { void runPurpleCycle(); }}
+          />
+        )}
 
-      {/* AUTHORIZED DEVICE TESTING DRAWER */}
-      {purpleDrawerOpen && (
-        <PurpleTestingDrawer
-          closeRef={purpleCloseRef}
-          devices={data.devices}
-          devicePickerOpen={devicePickerOpen}
-          selectedMac={selectedMac}
-          selectedTest={selectedTest}
-          authorizedOwner={authorizedOwner}
-          runningTest={runningTest}
-          drawerTestResult={drawerTestResult}
-          onClose={() => setPurpleDrawerOpen(false)}
-          onTogglePicker={() => setDevicePickerOpen(!devicePickerOpen)}
-          onSelectMac={setSelectedMac}
-          onSelectTest={setSelectedTest}
-          onToggleAuthorized={setAuthorizedOwner}
-          onExecute={() => {
-            void (async () => {
-              setRunningTest(true);
-              const normalizedMac = selectedMac.trim().toUpperCase();
-              setDrawerTestResult(`Executing ${selectedTest} on ${normalizedMac}...`);
-              try {
-                const matched = data.devices.find((d) => d.mac.toUpperCase() === normalizedMac);
-                const res = await fetch(`${API_BASE_URL}/api/purpleteam/execute`, {
-                  method: 'POST',
-                  headers: authHeaders({ 'Content-Type': 'application/json' }),
-                  body: JSON.stringify({
-                    test_type: selectedTest,
-                    target_mac: normalizedMac,
-                    channel: matched?.channel || 6,
-                    authorized_owner: authorizedOwner,
-                  }),
-                });
-                const text = await res.text();
-                let parsed: unknown = text;
+        {/* AUTHORIZED DEVICE TESTING DRAWER */}
+        {purpleDrawerOpen && (
+          <PurpleTestingDrawer
+            closeRef={purpleCloseRef}
+            devices={data.devices}
+            devicePickerOpen={devicePickerOpen}
+            selectedMac={selectedMac}
+            selectedTest={selectedTest}
+            authorizedOwner={authorizedOwner}
+            runningTest={runningTest}
+            drawerTestResult={drawerTestResult}
+            onClose={() => setPurpleDrawerOpen(false)}
+            onTogglePicker={() => setDevicePickerOpen(!devicePickerOpen)}
+            onSelectMac={setSelectedMac}
+            onSelectTest={setSelectedTest}
+            onToggleAuthorized={setAuthorizedOwner}
+            onExecute={() => {
+              void (async () => {
+                setRunningTest(true);
+                const normalizedMac = selectedMac.trim().toUpperCase();
+                setDrawerTestResult(`Executing ${selectedTest} on ${normalizedMac}...`);
                 try {
-                  parsed = JSON.parse(text);
+                  const matched = data.devices.find((d) => d.mac.toUpperCase() === normalizedMac);
+                  const res = await fetch(`${API_BASE_URL}/api/purpleteam/execute`, {
+                    method: 'POST',
+                    headers: authHeaders({ 'Content-Type': 'application/json' }),
+                    body: JSON.stringify({
+                      test_type: selectedTest,
+                      target_mac: normalizedMac,
+                      channel: matched?.channel || 6,
+                      authorized_owner: authorizedOwner,
+                    }),
+                  });
+                  const text = await res.text();
+                  let parsed: unknown = text;
+                  try {
+                    parsed = JSON.parse(text);
+                  } catch {
+                    // Non-JSON response
+                  }
+                  if (!res.ok) {
+                    const detail = typeof parsed === 'object' && parsed && 'detail' in parsed ? String((parsed as { detail: unknown }).detail) : `HTTP ${res.status}`;
+                    setDrawerTestResult(`Execution failed: ${detail}`);
+                  } else {
+                    setDrawerTestResult(typeof parsed === 'string' ? parsed : JSON.stringify(parsed, null, 2));
+                  }
                 } catch {
-                  // Non-JSON response
+                  setDrawerTestResult('Backend unreachable. Start FastAPI backend to execute validation tests.');
+                } finally {
+                  setRunningTest(false);
                 }
-                if (!res.ok) {
-                  const detail = typeof parsed === 'object' && parsed && 'detail' in parsed ? String((parsed as { detail: unknown }).detail) : `HTTP ${res.status}`;
-                  setDrawerTestResult(`Execution failed: ${detail}`);
-                } else {
-                  setDrawerTestResult(typeof parsed === 'string' ? parsed : JSON.stringify(parsed, null, 2));
-                }
-              } catch {
-                setDrawerTestResult('Backend unreachable. Start FastAPI backend to execute validation tests.');
-              } finally {
-                setRunningTest(false);
-              }
-            })();
-          }}
-        />
-      )}
-    </motion.div>
+              })();
+            }}
+          />
+        )}
+      </motion.div>
+    </MotionConfig>
   );
 }
